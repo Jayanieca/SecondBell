@@ -1,9 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Menu, Search, ShieldCheck, Sparkles, UserCheck, X } from 'lucide-react';
+import { motion } from 'motion/react';
+import {
+  Menu,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { getEarnedXp, getPlayerRank } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
-import { getGuidedJourneyAction } from '../../utils/guidedJourney';
+import { useSoundEngine } from '../../utils/soundEngine';
 import { BellLogo } from '../artwork/BellLogo';
 import { GlobalSearchModal } from '../common/GlobalSearchModal';
 import { NotificationDrawer } from '../common/NotificationDrawer';
@@ -17,12 +27,12 @@ interface TopNavProps {
   onToggleMobileMenu: () => void;
 }
 
-const WORKSPACE_LINKS = [
+const CENTER_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/worlds', label: 'Worlds', end: false },
-  { to: '/dashboard', label: 'Dashboard', end: true },
-  { to: '/roadmap', label: 'Roadmap', end: true },
-  { to: '/mentor', label: 'Mentor', end: true },
+  { to: '/roadmap', label: 'Career Paths', end: true },
+  { to: '/projects', label: 'Projects', end: true },
+  { to: '/about', label: 'About', end: true },
 ];
 
 export function TopNav({
@@ -36,115 +46,117 @@ export function TopNav({
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const { soundEnabled, toggleSound, playClick } = useSoundEngine();
 
   const earnedXp = getEarnedXp(user);
   const rank = getPlayerRank(earnedXp);
-  const guided = getGuidedJourneyAction(user);
 
-  const scrollToSection = (sectionId: string) => {
-    if (location.pathname !== '/') {
-      navigate('/');
-      window.setTimeout(() => {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
-      }, 120);
-      return;
-    }
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
-  };
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const headerClasses = isLanding
+    ? scrolled
+      ? 'fixed top-0 inset-x-0 z-40 border-b border-[#A8B3CF]/14 bg-[#060A14]/82 backdrop-blur-xl shadow-[0_12px_32px_-16px_rgba(2,6,18,0.88)] transition-all duration-300'
+      : 'fixed top-0 inset-x-0 z-40 border-b border-transparent bg-transparent transition-all duration-300'
+    : 'sticky top-0 z-40 border-b border-[#A8B3CF]/12 bg-[#060A14]/86 backdrop-blur-xl';
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#A8B3CF]/12 bg-[#060A14]/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          {/* Zone 1: Brand */}
+      <header className={headerClasses}>
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          {/* Left: Original SECOND BELL logo */}
           <div className="flex shrink-0 items-center gap-2.5">
             <button
               type="button"
               onClick={onToggleMobileMenu}
               aria-label={mobileMenuOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628] text-[#F8FAFC] hover:border-[#22D3EE] lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628]/75 text-[#F8FAFC] hover:border-[#22D3EE] lg:hidden"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
 
             <NavLink
               to="/"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-1 py-1 text-base font-bold tracking-wider text-[#F8FAFC] sm:text-lg"
+              onClick={() => {
+                playClick();
+                if (isLanding) {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-1 py-0.5 text-base font-bold tracking-wider text-[#F8FAFC] sm:text-lg"
             >
               <BellLogo className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
-              <span className="font-[family-name:var(--font-display)]">
+              <span className="font-[family-name:var(--font-display)] whitespace-nowrap">
                 SECOND <span className="text-[#64F4C3]">BELL</span>
               </span>
             </NavLink>
           </div>
 
-          {/* Zone 2: Concise single-line primary navigation */}
-          {isLanding ? (
-            <nav
-              className="hidden items-center gap-1 lg:flex"
-              aria-label="Landing navigation"
-            >
-              <button
-                type="button"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium text-[#64F4C3] transition-colors hover:bg-[#152038]/80"
-              >
-                Home
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('pathways')}
-                className="whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium text-[#A8B3CF] transition-colors hover:bg-[#0E1628] hover:text-[#F8FAFC]"
-              >
-                Pathways
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('about')}
-                className="whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium text-[#A8B3CF] transition-colors hover:bg-[#0E1628] hover:text-[#F8FAFC]"
-              >
-                About
-              </button>
+          {/* Centre: Clean single-line navigation links with smooth animated underline */}
+          <nav
+            className="hidden items-center gap-7 lg:flex"
+            aria-label="Primary navigation"
+          >
+            {CENTER_LINKS.map((link) => (
               <NavLink
-                to="/worlds"
-                className="whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium text-[#A8B3CF] transition-colors hover:bg-[#0E1628] hover:text-[#F8FAFC]"
+                key={link.to}
+                to={link.to}
+                end={link.end}
+                onClick={() => playClick()}
+                className={({ isActive }) =>
+                  `relative whitespace-nowrap shrink-0 py-1.5 text-sm font-medium transition-colors duration-200 ${
+                    isActive
+                      ? 'text-[#F8FAFC]'
+                      : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
+                  }`
+                }
               >
-                Worlds
+                {({ isActive }) => (
+                  <>
+                    <span>{link.label}</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="top-nav-underline"
+                        transition={
+                          user.preferences.reducedMotion
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 420, damping: 34 }
+                        }
+                        className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#64F4C3] via-[#22D3EE] to-[#8B5CF6]"
+                      />
+                    )}
+                  </>
+                )}
               </NavLink>
-              <NavLink
-                to="/dashboard"
-                className="whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium text-[#A8B3CF] transition-colors hover:bg-[#0E1628] hover:text-[#F8FAFC]"
-              >
-                Dashboard
-              </NavLink>
-            </nav>
-          ) : (
-            <nav
-              className="hidden items-center gap-1 lg:flex"
-              aria-label="Primary navigation"
-            >
-              {WORKSPACE_LINKS.map((link) => (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  end={link.end}
-                  className={({ isActive }) =>
-                    `whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-[#152038] text-[#64F4C3]'
-                        : 'text-[#A8B3CF] hover:bg-[#0E1628] hover:text-[#F8FAFC]'
-                    }`
-                  }
-                >
-                  {link.label}
-                </NavLink>
-              ))}
-            </nav>
-          )}
+            ))}
+          </nav>
 
-          {/* Zone 3: Compact action & profile control */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Right: Sound control, Search (workspace), Notifications (workspace), Sign In / Guest Profile + Avatar */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            {/* Optional Web Audio Sound Control (Muted by default) */}
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label={soundEnabled ? 'Mute ambient sound and effects' : 'Enable ambient sound and effects'}
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? 'Ambient Audio: On' : 'Ambient Audio: Off (Muted)'}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                soundEnabled
+                  ? 'border-[#64F4C3]/55 bg-[#0E1628]/85 text-[#64F4C3]'
+                  : 'border-[#A8B3CF]/20 bg-[#0E1628]/55 text-[#A8B3CF] hover:border-[#22D3EE]/60 hover:text-[#F8FAFC]'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+
             {!isLanding && (
               <>
                 <button
@@ -164,27 +176,45 @@ export function TopNav({
             )}
 
             {isLanding ? (
-              <>
+              user.created ? (
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="hidden shrink-0 whitespace-nowrap rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628]/80 px-3 py-1.5 text-xs font-medium text-[#A8B3CF] transition-colors hover:border-[#22D3EE] hover:text-[#F8FAFC] sm:inline-flex"
+                  onClick={() => {
+                    playClick();
+                    setAuthModalOpen(true);
+                  }}
+                  className="flex max-w-[210px] shrink-0 items-center gap-2.5 rounded-xl border border-[#A8B3CF]/22 bg-[#0B1222]/75 py-1 pl-1.5 pr-3 text-left backdrop-blur-md transition-colors hover:border-[#64F4C3]/60"
                 >
-                  {user.created ? `${user.name} · Guest` : 'Guest Access'}
+                  <PlayerAvatar user={user} size="sm" />
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-[#F8FAFC]">
+                      {user.name}
+                    </div>
+                    <div className="truncate font-mono text-[10px] tabular-nums text-[#64F4C3]">
+                      LV.{rank.level} · {earnedXp} XP
+                    </div>
+                  </div>
                 </button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => navigate(user.created ? guided.to : '/character')}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setAuthModalOpen(true);
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-[#A8B3CF]/25 bg-[#0B1222]/65 px-3.5 text-xs font-medium text-[#F8FAFC] backdrop-blur-md transition-colors hover:border-[#64F4C3]/70 hover:text-[#64F4C3]"
                 >
-                  <span>{user.created ? 'Continue Quest' : 'Start Adventure'}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </>
+                  <UserCheck className="h-3.5 w-3.5 text-[#64F4C3]" />
+                  <span>Guest Profile</span>
+                </button>
+              )
             ) : (
               <button
                 type="button"
-                onClick={() => navigate('/character')}
+                onClick={() => {
+                  playClick();
+                  navigate('/character');
+                }}
                 className="flex max-w-[205px] shrink-0 items-center gap-2 rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628] py-1 pl-1 pr-2.5 text-left transition-colors hover:border-[#22D3EE]"
               >
                 <PlayerAvatar user={user} size="sm" />
@@ -207,29 +237,29 @@ export function TopNav({
       <Modal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        title="Explorer Access"
-        subtitle="Start immediately in Guest Mode or inspect account readiness."
+        title="Explorer Profile"
+        subtitle="Start immediately in Guest Mode or manage your learning profile."
       >
         <div className="space-y-4">
           <div className="sb-surface space-y-2 p-4 text-sm">
             <div className="flex items-center gap-2 font-semibold text-[#64F4C3]">
               <UserCheck className="h-4 w-4" />
-              <span>Continue as Guest (Active)</span>
+              <span>{user.created ? `Signed in as ${user.name} (Guest)` : 'Guest Mode Active'}</span>
             </div>
             <p className="m-0 text-xs text-[#A8B3CF]">
               All 48 lessons, 240 concept checks, 144 exercises, 48 bosses, and your
-              Skill Passport save directly in this browser without requiring sign-in.
+              Skill Passport save privately in this browser without requiring sign-in.
             </p>
           </div>
 
           <div className="sb-surface space-y-2 p-4 text-sm">
             <div className="flex items-center gap-2 font-semibold text-[#22D3EE]">
               <ShieldCheck className="h-4 w-4" />
-              <span>Account Sync (Backend-Ready)</span>
+              <span>Account Readiness</span>
             </div>
             <p className="m-0 text-xs text-[#A8B3CF]">
-              Server session endpoints are prepared for future institutional or OAuth
-              login. No passwords or personal emails are collected in this study edition.
+              Server session endpoints are prepared for institutional or OAuth sign-in.
+              No passwords or personal emails are collected in this edition.
             </p>
           </div>
 
@@ -251,7 +281,7 @@ export function TopNav({
               }}
             >
               <Sparkles className="h-4 w-4" />
-              {user.created ? 'Edit Explorer' : 'Continue as Guest'}
+              {user.created ? 'Customize Character' : 'Create Explorer'}
             </Button>
           </div>
         </div>

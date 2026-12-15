@@ -1,287 +1,445 @@
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import {
-  ArrowRight,
-  Bot,
-  Code2,
-  Compass,
-  FolderGit2,
-  LayoutDashboard,
-  Map,
-  Radar,
-  Route,
-  ShieldCheck,
-  Sparkles,
-  Target,
-} from 'lucide-react';
-import { getNextEligibleQuest } from '../../data/loadCurriculum';
+import { motion, useScroll, useTransform } from 'motion/react';
+import { ArrowRight, ChevronDown, Compass } from 'lucide-react';
+import { getEarnedXp } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import { getGuidedJourneyAction } from '../../utils/guidedJourney';
-import { HeroFantasyScene } from '../artwork/HeroFantasyScene';
-import { Button } from '../ui/Button';
+import { useSoundEngine } from '../../utils/soundEngine';
+import {
+  AchievePassportIllustration,
+  CreateBlueprintIllustration,
+  DiscoverCrystalIllustration,
+  EditorialAstrolabeIllustration,
+  ExploreWorldIllustration,
+} from '../artwork/PortalIllustrations';
+import { CinematicBackground } from '../environment/CinematicBackground';
 
 interface LandingPageProps {
   user: UserProfile;
   onUpdateUser?: (updater: (prev: UserProfile) => UserProfile) => void;
 }
 
+interface PortalDefinition {
+  id: string;
+  tag: string;
+  title: string;
+  ctaLabel: string;
+  to: string;
+  accent: string;
+  glowRgba: string;
+  Illustration: ComponentType<{ className?: string; reducedMotion?: boolean }>;
+}
+
+const PORTALS: PortalDefinition[] = [
+  {
+    id: 'discover',
+    tag: 'Discover',
+    title: 'Discover Your Potential',
+    ctaLabel: 'Take Assessment',
+    to: '/assessment',
+    accent: '#64F4C3',
+    glowRgba: 'rgba(100, 244, 195, 0.28)',
+    Illustration: DiscoverCrystalIllustration,
+  },
+  {
+    id: 'explore',
+    tag: 'Explore',
+    title: 'Explore Skill Worlds',
+    ctaLabel: 'Open World Map',
+    to: '/worlds',
+    accent: '#22D3EE',
+    glowRgba: 'rgba(34, 211, 238, 0.28)',
+    Illustration: ExploreWorldIllustration,
+  },
+  {
+    id: 'create',
+    tag: 'Create',
+    title: 'Build Real Projects',
+    ctaLabel: 'Enter Project Arena',
+    to: '/projects',
+    accent: '#8B5CF6',
+    glowRgba: 'rgba(139, 92, 246, 0.30)',
+    Illustration: CreateBlueprintIllustration,
+  },
+  {
+    id: 'achieve',
+    tag: 'Achieve',
+    title: 'Showcase Your Skills',
+    ctaLabel: 'View Skill Passport',
+    to: '/passport',
+    accent: '#FBBF24',
+    glowRgba: 'rgba(251, 191, 36, 0.26)',
+    Illustration: AchievePassportIllustration,
+  },
+];
+
 export function LandingPage({ user }: LandingPageProps) {
   const navigate = useNavigate();
-  const guided = getGuidedJourneyAction(user);
-  const activeQuestId = user.last || getNextEligibleQuest(user) || 'P1';
-  const reducedMotion = user.preferences.reducedMotion;
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const { playClick, playHover, playPortal } = useSoundEngine();
 
-  const pathways = [
-    {
-      index: '01',
-      title: 'Character & Career Track',
-      detail: 'Customise your explorer and choose one of six engineering destinations.',
-      to: '/character',
-      icon: Sparkles,
-      accent: '#64F4C3',
-    },
-    {
-      index: '02',
-      title: 'Skill Assessment',
-      detail: 'Measure baseline knowledge without penalty on untouched topics.',
-      to: '/assessment',
-      icon: Target,
-      accent: '#22D3EE',
-    },
-    {
-      index: '03',
-      title: 'Skill Gap Analysis',
-      detail: 'Inspect conceptual versus practical evidence and unmet prerequisites.',
-      to: '/gaps',
-      icon: Radar,
-      accent: '#38BDF8',
-    },
-    {
-      index: '04',
-      title: 'Personalised Roadmap',
-      detail: 'Follow prerequisite-ordered weekly milestones built for your role.',
-      to: '/roadmap',
-      icon: Route,
-      accent: '#8B5CF6',
-    },
-    {
-      index: '05',
-      title: 'Interactive World Map',
-      detail: 'Explore six realms spanning programming, DSA, systems, AI, and internships.',
-      to: '/worlds',
-      icon: Map,
-      accent: '#64F4C3',
-    },
-    {
-      index: '06',
-      title: 'Coding Arena',
-      detail: `Practise real exercises and test cases inside ${activeQuestId}.`,
-      to: `/arena/${activeQuestId}`,
-      icon: Code2,
-      accent: '#22D3EE',
-    },
-    {
-      index: '07',
-      title: 'Project Arena',
-      detail: 'Build portfolio-ready capstone briefs aligned to internship criteria.',
-      to: '/projects',
-      icon: FolderGit2,
-      accent: '#FBBF24',
-    },
-    {
-      index: '08',
-      title: 'AI Mentor NOVA',
-      detail: 'Ask context-aware study questions anchored to your active quest.',
-      to: '/mentor',
-      icon: Bot,
-      accent: '#8B5CF6',
-    },
-    {
-      index: '09',
-      title: 'Skill Passport',
-      detail: 'Export verified quiz scores, coding completions, and project records.',
-      to: '/passport',
-      icon: ShieldCheck,
-      accent: '#64F4C3',
-    },
-  ];
+  const reducedMotion = user.preferences.reducedMotion;
+  const hasSavedProgress =
+    user.created ||
+    getEarnedXp(user) > 0 ||
+    Object.keys(user.scores ?? {}).length > 0 ||
+    (user.diagnosticHistory?.length ?? 0) > 0;
+
+  const guided = getGuidedJourneyAction(user);
+
+  const [isReturning] = useState<boolean>(() => {
+    if (hasSavedProgress) return true;
+    try {
+      return typeof window !== 'undefined' && window.sessionStorage.getItem('secondbell.hero_seen') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('secondbell.hero_seen', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const { scrollYProgress } = useScroll({
+    target: pageRef,
+    offset: ['start start', 'end end'],
+  });
+
+  // Subtle non-hijacking scroll parallax on hero typography & scroll cue
+  const heroCopyY = useTransform(scrollYProgress, [0, 0.26], [0, -34]);
+  const heroCopyOpacity = useTransform(scrollYProgress, [0, 0.24], [1, 0.18]);
+  const scrollCueOpacity = useTransform(scrollYProgress, [0, 0.08], [0.85, 0]);
+
+  const primaryLabel = hasSavedProgress ? 'Continue Adventure' : 'Start Adventure';
+  const primaryDestination = hasSavedProgress ? guided.to : '/character';
+
+  // Staged cinematic entrance timings (0-1700ms on initial arrival, crisp for returning)
+  const wordmarkDelay = isReturning ? 0.12 : 0.72;
+  const taglineDelay = isReturning ? 0.2 : 0.94;
+  const ctaDelay = isReturning ? 0.28 : 1.16;
 
   return (
-    <div className="space-y-24 pb-16">
-      {/* 1. FULLSCREEN CINEMATIC HERO SECTION */}
+    <div ref={pageRef} className="relative min-h-screen overflow-x-clip">
+      {/* Reusable 6-layer animated horizon & starfield engine */}
+      <CinematicBackground
+        user={user}
+        scrollYProgress={scrollYProgress}
+        returningVisitor={isReturning}
+      />
+
+      {/* Soft atmospheric top wash ONLY on mobile/tablet portrait so copy remains legible above the horizon */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-[58vh] bg-gradient-to-b from-[#040814]/82 via-[#040814]/45 to-transparent lg:hidden"
+      />
+
+      {/* ============================================================
+          SECTION 1 — BORDERLESS, EDGE-TO-EDGE FULLSCREEN HERO
+          Desktop: Left 45% typography / Right 55% open animated horizon
+         ============================================================ */}
       <section
         id="hero"
-        className="relative grid min-h-[calc(100vh-6rem)] items-center gap-8 overflow-hidden rounded-[24px] border border-[#A8B3CF]/14 bg-[#0B1222]/75 px-6 py-10 backdrop-blur-md sm:px-10 lg:grid-cols-[1.05fr_1.15fr] lg:px-14 lg:py-12"
+        aria-label="SECOND BELL hero"
+        className="relative z-10 flex min-h-[100svh] w-full items-start pt-24 pb-16 lg:items-center lg:pt-20 lg:pb-12"
       >
-        {/* Subtle hero rim highlight */}
+        <div className="mx-auto grid w-full max-w-[1400px] items-center px-5 sm:px-8 lg:grid-cols-[45fr_55fr]">
+          {/* Left 45% — Pure unboxed typography over natural sky contrast */}
+          <motion.div
+            style={reducedMotion ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
+            className="pointer-events-auto relative z-10 max-w-[540px]"
+          >
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: wordmarkDelay, ease: [0.16, 1, 0.3, 1] }}
+              className="font-mono text-[11px] font-semibold uppercase tracking-[0.28em] text-[#64F4C3] sm:text-xs"
+            >
+              THE ADVENTURE OF LEARNING
+            </motion.div>
+
+            <motion.h1
+              initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: wordmarkDelay + 0.06, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-3 font-[family-name:var(--font-display)] font-extrabold tracking-[0.04em] leading-[0.98]"
+              style={{ fontSize: 'clamp(2.55rem, 5vw, 4.35rem)' }}
+            >
+              <span className="sb-wordmark-metallic">SECOND</span>{' '}
+              <span className="text-[#64F4C3] drop-shadow-[0_0_26px_rgba(100,244,195,0.28)]">
+                BELL
+              </span>
+            </motion.h1>
+
+            <motion.div
+              initial={reducedMotion ? false : { scaleX: 0, opacity: 0 }}
+              animate={{ scaleX: 1, opacity: 1 }}
+              transition={{ duration: 0.5, delay: wordmarkDelay + 0.14, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-3.5 h-[2px] w-24 origin-left bg-gradient-to-r from-[#64F4C3] via-[#22D3EE] to-transparent"
+            />
+
+            <motion.p
+              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.52, delay: taglineDelay, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-5 mb-0 font-[family-name:var(--font-display)] text-[1.45rem] font-semibold leading-[1.22] tracking-tight text-[#F8FAFC] sm:text-[1.85rem] lg:text-[2.05rem]"
+            >
+              Don&apos;t just learn skills.{' '}
+              <span className="sb-gradient-text font-bold">Level up</span> through them.
+            </motion.p>
+
+            <motion.p
+              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: taglineDelay + 0.08, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-4 mb-0 max-w-[490px] text-[15px] leading-relaxed text-[#C6D1E6] sm:text-[17px]"
+            >
+              Discover your strengths, master technical skills and build your path towards
+              internships.
+            </motion.p>
+
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.48, delay: ctaDelay, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-8 flex flex-wrap items-center gap-3.5"
+            >
+              {/* Primary CTA: Mint-to-cyan surface, light sweep, animated arrow */}
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  navigate(primaryDestination);
+                }}
+                onMouseEnter={() => playHover()}
+                className="group relative inline-flex shrink-0 items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap rounded-[14px] bg-gradient-to-r from-[#64F4C3] via-[#45E9C8] to-[#22D3EE] px-6 py-3.5 text-sm font-bold text-[#050A14] shadow-[0_12px_32px_-8px_rgba(100,244,195,0.58)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-[0_16px_38px_-6px_rgba(34,211,238,0.65)] active:translate-y-0 active:scale-[0.98] sm:px-7 sm:text-base"
+              >
+                {/* Light sweep highlight */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-24 bg-gradient-to-r from-transparent via-white/55 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[460%]"
+                />
+                <span className="relative z-10">{primaryLabel}</span>
+                <ArrowRight className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </button>
+
+              {/* Secondary CTA: Transparent + illuminated outline + compass */}
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  navigate('/worlds');
+                }}
+                onMouseEnter={() => playHover()}
+                className="group inline-flex shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[14px] border border-[#22D3EE]/55 bg-[#060C1C]/40 px-6 py-3.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-sm transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-[#64F4C3] hover:bg-[#0D1A35]/60 hover:shadow-[0_0_26px_-6px_rgba(100,244,195,0.45)] active:translate-y-0 active:scale-[0.98] sm:text-base"
+              >
+                <Compass className="h-4 w-4 text-[#64F4C3] transition-transform duration-300 group-hover:rotate-45" />
+                <span>Explore Worlds</span>
+              </button>
+            </motion.div>
+          </motion.div>
+
+          {/* Right 55% — Intentionally open atmospheric space framing Citadel, Floating Island & Explorer */}
+          <div className="hidden lg:block" aria-hidden="true" />
+        </div>
+
+        {/* Gentle scroll cue at bottom edge */}
+        <motion.a
+          href="#choose-your-path"
+          aria-label="Scroll to Choose Your Path"
+          style={reducedMotion ? undefined : { opacity: scrollCueOpacity }}
+          className="pointer-events-auto absolute bottom-6 left-1/2 hidden -translate-x-1/2 items-center gap-2 text-xs font-medium tracking-[0.16em] text-[#A8B3CF]/85 uppercase transition-colors hover:text-[#64F4C3] lg:inline-flex"
+        >
+          <span>Choose Your Path</span>
+          <ChevronDown className="h-4 w-4 animate-bounce" />
+        </motion.a>
+      </section>
+
+      {/* ============================================================
+          SECTION 2 — "CHOOSE YOUR PATH" INTERACTIVE PORTALS
+          Four sculpted arched gateways with original illustrations
+         ============================================================ */}
+      <section
+        id="choose-your-path"
+        aria-labelledby="choose-path-heading"
+        className="relative z-10 scroll-mt-20 py-20 sm:py-28"
+      >
+        {/* Subtle open atmospheric gradient to ensure crisp legibility over stars */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-12 h-72 w-72 rounded-full opacity-25 blur-[95px]"
-          style={{ background: 'radial-gradient(circle, #64F4C3 0%, transparent 70%)' }}
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#050915]/78 to-[#050915]/88"
         />
 
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 flex flex-col justify-center"
-        >
-          <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-[#64F4C3]">
-            Interactive Technical Skill Platform · 6 Worlds · 48 Levels
-          </div>
-
-          <h1
-            className="mt-5 font-bold tracking-tight text-[#F8FAFC]"
-            style={{ fontSize: 'clamp(2.35rem, 4.3vw, 3.95rem)', lineHeight: 1.07 }}
+        <div className="relative mx-auto max-w-[1400px] px-5 sm:px-8">
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="mx-auto max-w-2xl text-center"
           >
-            Don’t just learn skills.
-            <br />
-            <span className="sb-gradient-text">Level up</span> through them.
-          </h1>
-
-          <p className="mt-5 max-w-[520px] text-base leading-relaxed text-[#A8B3CF] sm:text-lg">
-            Replace scattered tutorials with one connected progression system—diagnose
-            foundations, explore technical worlds, defeat practical boss battles, and
-            verify internship readiness.
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-3.5">
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() => navigate(user.created ? guided.to : '/character')}
+            <h2
+              id="choose-path-heading"
+              className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-[#F8FAFC] sm:text-4xl lg:text-[2.65rem]"
             >
-              <span>{user.created ? guided.ctaLabel : 'Start Your Adventure'}</span>
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={() => navigate(user.created ? '/dashboard' : '/worlds')}
-            >
-              {user.created ? (
-                <>
-                  <LayoutDashboard className="h-4 w-4 text-[#22D3EE]" />
-                  <span>Open Dashboard</span>
-                </>
-              ) : (
-                <>
-                  <Map className="h-4 w-4 text-[#22D3EE]" />
-                  <span>Explore Skill Worlds</span>
-                </>
-              )}
-            </Button>
-          </div>
-
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#A8B3CF]/12 pt-5 text-xs text-[#A8B3CF]">
-            <span>Prerequisite-ordered learning</span>
-            <span className="text-[#A8B3CF]/40">·</span>
-            <span>Real code & rubric challenges</span>
-            <span className="text-[#A8B3CF]/40">·</span>
-            <span>Private guest-local records</span>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="relative h-[320px] w-full overflow-hidden rounded-[18px] border border-[#A8B3CF]/14 sm:h-[420px] lg:h-[520px]"
-        >
-          <HeroFantasyScene user={user} />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 hidden w-20 lg:block"
-            style={{
-              background: 'linear-gradient(90deg, rgba(11,18,34,0.85) 0%, rgba(11,18,34,0) 100%)',
-            }}
-          />
-        </motion.div>
-      </section>
-
-      {/* 2. INTERACTIVE NAVIGATION PATHWAYS TO MAJOR FEATURES */}
-      <section id="pathways" className="scroll-mt-24 space-y-8">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-6">
-          <div className="max-w-2xl space-y-2">
-            <div className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
-              Interactive Navigation Pathways
-            </div>
-            <h2 className="text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
-              Step directly into any part of the learning engine
+              Choose Your Path
             </h2>
-          </div>
+            <p className="mt-3 mb-0 text-base text-[#A8B3CF] sm:text-lg">
+              Every journey begins with a choice.
+            </p>
+          </motion.div>
 
-          <Button variant="secondary" size="sm" onClick={() => navigate('/dashboard')}>
-            <Compass className="h-4 w-4 text-[#64F4C3]" />
-            <span>Workspace Overview</span>
-          </Button>
-        </div>
+          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {PORTALS.map((portal, index) => {
+              const { Illustration } = portal;
+              return (
+                <motion.button
+                  key={portal.id}
+                  type="button"
+                  onClick={() => {
+                    playPortal();
+                    navigate(portal.to);
+                  }}
+                  onMouseEnter={() => playHover()}
+                  initial={reducedMotion ? false : { opacity: 0, y: 26 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{
+                    duration: 0.5,
+                    delay: reducedMotion ? 0 : index * 0.08,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="group relative flex flex-col items-center overflow-hidden rounded-t-[140px] rounded-b-[26px] border border-[#A8B3CF]/18 bg-gradient-to-b from-[#0E1733]/88 via-[#091024]/92 to-[#060B18]/96 px-5 pt-9 pb-6 text-center backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:border-[#64F4C3]/55 hover:shadow-[0_24px_52px_-16px_rgba(34,211,238,0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                >
+                  {/* Top Archway Rim Illumination */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-6 top-0 h-[2px] opacity-60 transition-opacity duration-300 group-hover:opacity-100"
+                    style={{
+                      background: `linear-gradient(90deg, transparent 0%, ${portal.accent} 50%, transparent 100%)`,
+                    }}
+                  />
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {pathways.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.to}
-                type="button"
-                onClick={() => navigate(item.to)}
-                className="group sb-card flex flex-col justify-between p-5 text-left transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-[#22D3EE]/45 hover:bg-[#111B31]"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold tabular-nums text-[#A8B3CF]/70">
-                      {item.index}
-                    </span>
-                    <Icon
-                      className="h-4 w-4 transition-transform duration-200 group-hover:scale-110"
-                      style={{ color: item.accent }}
-                    />
+                  {/* Ambient Portal Halo behind Illustration */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-10 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full opacity-45 blur-[42px] transition-opacity duration-300 group-hover:opacity-90"
+                    style={{
+                      background: `radial-gradient(circle, ${portal.glowRgba} 0%, transparent 72%)`,
+                    }}
+                  />
+
+                  {/* Subtle Hover Energy Motes */}
+                  {!reducedMotion && (
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-12 h-32 overflow-hidden">
+                      <span
+                        className="absolute bottom-2 left-[24%] h-1.5 w-1.5 rounded-full opacity-0 transition-all duration-500 group-hover:-translate-y-10 group-hover:opacity-90"
+                        style={{ backgroundColor: portal.accent }}
+                      />
+                      <span
+                        className="absolute bottom-4 right-[26%] h-1.5 w-1.5 rounded-full opacity-0 transition-all delay-75 duration-700 group-hover:-translate-y-12 group-hover:opacity-80"
+                        style={{ backgroundColor: portal.accent }}
+                      />
+                      <span
+                        className="absolute bottom-1 left-[54%] h-1 w-1 rounded-full opacity-0 transition-all delay-150 duration-500 group-hover:-translate-y-8 group-hover:opacity-75"
+                        style={{ backgroundColor: '#F8FAFC' }}
+                      />
+                    </div>
+                  )}
+
+                  {/* Original Illustration */}
+                  <div className="relative z-10 w-full max-w-[210px] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-2 group-hover:scale-[1.04]">
+                    <Illustration className="h-44 w-full" reducedMotion={reducedMotion} />
                   </div>
-                  <h3 className="mt-4 text-base font-bold text-[#F8FAFC] transition-colors group-hover:text-[#64F4C3]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 mb-0 text-sm leading-relaxed text-[#A8B3CF]">
-                    {item.detail}
-                  </p>
-                </div>
 
-                <div className="mt-5 flex items-center justify-between border-t border-[#A8B3CF]/10 pt-3 text-xs font-semibold text-[#A8B3CF] transition-colors group-hover:text-[#F8FAFC]">
-                  <span>Open destination</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[#64F4C3] transition-transform duration-200 group-hover:translate-x-1" />
-                </div>
-              </button>
-            );
-          })}
+                  {/* Portal Copy */}
+                  <div className="relative z-10 mt-2 flex flex-1 flex-col items-center">
+                    <span
+                      className="font-mono text-[11px] font-semibold uppercase tracking-[0.24em]"
+                      style={{ color: portal.accent }}
+                    >
+                      {portal.tag}
+                    </span>
+
+                    <h3 className="mt-2 font-[family-name:var(--font-display)] text-xl font-bold text-[#F8FAFC] transition-colors group-hover:text-white">
+                      {portal.title}
+                    </h3>
+
+                    <div className="mt-auto pt-6">
+                      <span
+                        className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-xs font-semibold tracking-wide transition-all duration-200 group-hover:shadow-[0_0_20px_-4px_rgba(100,244,195,0.45)]"
+                        style={{
+                          borderColor: `${portal.accent}55`,
+                          backgroundColor: 'rgba(6, 12, 28, 0.72)',
+                          color: '#F8FAFC',
+                        }}
+                      >
+                        <span>{portal.ctaLabel}</span>
+                        <ArrowRight
+                          className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1"
+                          style={{ color: portal.accent }}
+                        />
+                      </span>
+                    </div>
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* 3. SHORT ABOUT SECTION */}
+      {/* ============================================================
+          SECTION 3 — SHORT EDITORIAL ABOUT SECTION
+         ============================================================ */}
       <section
         id="about"
-        className="scroll-mt-24 sb-card flex flex-col justify-between gap-8 p-6 sm:p-10 lg:flex-row lg:items-center"
+        aria-label="About SECOND BELL"
+        className="relative z-10 border-t border-[#A8B3CF]/12 bg-[#050915]/90 py-20 backdrop-blur-sm sm:py-24"
       >
-        <div className="max-w-2xl space-y-3">
-          <div className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
-            About SECOND BELL
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          className="mx-auto grid max-w-[1180px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-[0.78fr_1.22fr]"
+        >
+          <div className="flex justify-center">
+            <EditorialAstrolabeIllustration className="h-48 w-full max-w-[280px] sm:h-56" />
           </div>
-          <h2 className="text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
-            Built to replace scattered tutorials with measurable growth
-          </h2>
-          <p className="m-0 text-sm leading-relaxed text-[#A8B3CF] sm:text-base">
-            SECOND BELL is an independent student platform engineered so computing
-            learners can progress cleanly from fundamentals to internship-ready projects:
-            study focused concepts, pass diagnostic checks, write real solutions, and
-            keep an honest portfolio record in one place.
-          </p>
-        </div>
 
-        <div className="shrink-0">
-          <Button variant="secondary" size="lg" onClick={() => navigate('/about')}>
-            <span>About the Project</span>
-            <ArrowRight className="h-4 w-4 text-[#22D3EE]" />
-          </Button>
-        </div>
+          <div className="space-y-6 text-center lg:text-left">
+            <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-[#64F4C3]">
+              About SECOND BELL
+            </div>
+
+            <p className="m-0 text-base leading-[1.75] text-[#CBD5E1] sm:text-lg">
+              SECOND BELL helps college students turn uncertainty into a structured learning
+              journey. Through personalised skill assessments, interactive quests and practical
+              projects, students can discover what they need to learn and demonstrate what they
+              can build.
+            </p>
+
+            <div className="flex justify-center lg:justify-start">
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  navigate('/about');
+                }}
+                onMouseEnter={() => playHover()}
+                className="group inline-flex shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[13px] border border-[#22D3EE]/50 bg-[#0D1730]/80 px-5 py-3 text-sm font-semibold text-[#F8FAFC] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#64F4C3] hover:bg-[#132145] hover:shadow-[0_0_24px_-6px_rgba(34,211,238,0.45)] active:scale-[0.98]"
+              >
+                <span>Learn More About SECOND BELL</span>
+                <ArrowRight className="h-4 w-4 text-[#64F4C3] transition-transform duration-200 group-hover:translate-x-1" />
+              </button>
+            </div>
+          </div>
+        </motion.div>
       </section>
     </div>
   );
