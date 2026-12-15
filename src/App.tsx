@@ -74,6 +74,7 @@ function AppRoutes() {
     updateRoadmapConfig,
     updateLevelHourEstimate,
     resetLevelHourEstimates,
+    toggleFavouriteAchievement,
   } = useUserProfile();
 
   if (curriculumErrors.length > 0) {
@@ -229,8 +230,24 @@ function AppRoutes() {
             />
           }
         />
-        <Route path="/passport" element={<PassportPage user={user} />} />
-        <Route path="/achievements" element={<AchievementsPage user={user} />} />
+        <Route
+          path="/passport"
+          element={
+            <PassportPage
+              user={user}
+              onToggleFavourite={toggleFavouriteAchievement}
+            />
+          }
+        />
+        <Route
+          path="/achievements"
+          element={
+            <AchievementsPage
+              user={user}
+              onToggleFavourite={toggleFavouriteAchievement}
+            />
+          }
+        />
         <Route
           path="/settings"
           element={

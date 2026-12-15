@@ -266,6 +266,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   projectWorkspaces: {},
   projectSavedIdeas: [],
   projectShowcasePublic: false,
+  favouriteAchievements: [],
   preferences: { ...DEFAULT_PREFERENCES },
   demo: false,
   last: 'P1',
@@ -870,6 +871,18 @@ export function useUserProfile() {
     [updateUser]
   );
 
+  const toggleFavouriteAchievement = useCallback(
+    (achievementId: string) => {
+      updateUser((prev) => {
+        const favs = prev.favouriteAchievements ?? [];
+        const exists = favs.includes(achievementId);
+        const updated = exists ? favs.filter((id) => id !== achievementId) : [...favs, achievementId].slice(0, 5);
+        return { ...prev, favouriteAchievements: updated };
+      });
+    },
+    [updateUser]
+  );
+
   return {
     user,
     memoryOnly,
@@ -899,5 +912,6 @@ export function useUserProfile() {
     saveProjectWorkspace,
     toggleSavedIdea,
     setProjectShowcasePublic,
+    toggleFavouriteAchievement,
   };
 }

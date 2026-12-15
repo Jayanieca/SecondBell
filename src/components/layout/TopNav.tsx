@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Menu, ShieldCheck, Sparkles, UserCheck, X } from 'lucide-react';
+import { ArrowRight, Menu, Search, ShieldCheck, Sparkles, UserCheck, X } from 'lucide-react';
 import { getEarnedXp, getPlayerRank } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import { BellLogo } from '../artwork/BellLogo';
+import { GlobalSearchModal } from '../common/GlobalSearchModal';
+import { NotificationDrawer } from '../common/NotificationDrawer';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -34,6 +36,7 @@ export function TopNav({
   const isLanding = location.pathname === '/';
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
 
   const earnedXp = getEarnedXp(user);
   const rank = getPlayerRank(earnedXp);
@@ -141,6 +144,22 @@ export function TopNav({
           )}
 
           <div className="flex items-center gap-2.5">
+            {!isLanding && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSearchModalOpen(true)}
+                  aria-label="Open search"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#A8B3CF]/25 bg-[#10182B]/80 px-3 text-xs text-[#A8B3CF] transition-colors hover:border-[#22D3EE] hover:text-[#F8FAFC]"
+                >
+                  <Search className="h-4 w-4" />
+                  <span className="hidden sm:inline">Search...</span>
+                  <kbd className="hidden rounded bg-[#1C2841] px-1.5 py-0.5 font-mono text-[10px] text-[#22D3EE] sm:inline">⌘K</kbd>
+                </button>
+                <NotificationDrawer user={user} />
+              </>
+            )}
+
             {isLanding ? (
               <>
                 <button
@@ -181,6 +200,8 @@ export function TopNav({
           </div>
         </div>
       </header>
+
+      <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} user={user} />
 
       <Modal
         open={authModalOpen}

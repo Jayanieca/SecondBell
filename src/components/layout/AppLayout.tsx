@@ -6,6 +6,7 @@ import { Footer } from './Footer';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
 import { NovaFloatingWidget } from '../mentor/NovaFloatingWidget';
+import { MobileBottomNav } from '../common/MobileBottomNav';
 
 interface AppLayoutProps {
   user: UserProfile;
@@ -15,6 +16,7 @@ interface AppLayoutProps {
 
 export function AppLayout({ user, memoryOnly, children }: AppLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const location = useLocation();
 
   const hideDesktopSidebar =
@@ -56,9 +58,17 @@ export function AppLayout({ user, memoryOnly, children }: AppLayoutProps) {
 
       <div className="mx-auto flex w-full max-w-[1400px] flex-1 gap-7 px-4 py-6 sm:px-6 sm:py-8">
         {!hideDesktopSidebar && (
-          <div className="hidden w-[256px] shrink-0 lg:block">
+          <div
+            className={`hidden shrink-0 transition-all duration-200 lg:block ${
+              sidebarCollapsed ? 'w-[72px]' : 'w-[256px]'
+            }`}
+          >
             <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-1">
-              <Sidebar user={user} />
+              <Sidebar
+                user={user}
+                collapsed={sidebarCollapsed}
+                onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
+              />
             </div>
           </div>
         )}
@@ -77,6 +87,7 @@ export function AppLayout({ user, memoryOnly, children }: AppLayoutProps) {
 
       <Footer memoryOnly={memoryOnly} />
       <NovaFloatingWidget user={user} />
+      <MobileBottomNav user={user} />
     </div>
   );
 }

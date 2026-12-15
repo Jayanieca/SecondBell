@@ -352,16 +352,43 @@ export interface UserProfile {
   projectWorkspaces: Record<string, ProjectWorkspaceRecord>;
   projectSavedIdeas: string[];
   projectShowcasePublic: boolean;
+  favouriteAchievements?: string[];
   preferences: UserPreferences;
   demo: boolean;
   last: string;
 }
 
+export type AchievementCategory =
+  | 'First Steps'
+  | 'Programming'
+  | 'Data Structures'
+  | 'Core Systems'
+  | 'Development'
+  | 'Artificial Intelligence'
+  | 'Career Preparation'
+  | 'Projects'
+  | 'Consistency'
+  | 'Mastery'
+  | 'Milestone'
+  | 'Exploration'
+  | 'Capstone';
+
+export type AchievementRarity =
+  | 'Common'
+  | 'Uncommon'
+  | 'Rare'
+  | 'Epic'
+  | 'Legendary';
+
 export interface AchievementDef {
   id: string;
   title: string;
   description: string;
-  category: 'Milestone' | 'Mastery' | 'Exploration' | 'Capstone';
+  category: AchievementCategory;
+  rarity?: AchievementRarity;
   xpBonusLabel: string;
+  unlockCondition?: string;
+  associatedSkill?: string;
+  cosmeticReward?: string;
   isUnlocked: (user: UserProfile) => boolean;
 }
