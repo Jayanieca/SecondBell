@@ -1,0 +1,6 @@
+{
+  "name": "SECOND BELL",
+  "description": "A gamified technical skill development platform for college students preparing for technical internships.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
