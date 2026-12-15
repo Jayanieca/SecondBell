@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -122,8 +123,13 @@ export function KnowledgeQuestTab({
     const passed = score >= 4;
 
     return (
-      <div className="space-y-6">
-        <div className="sb-card p-6 sm:p-8">
+      <motion.div
+        initial={user.preferences.reducedMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        className="space-y-6"
+      >
+        <div className="sb-card border-[#64F4C3]/25 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="font-mono text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
@@ -212,7 +218,7 @@ export function KnowledgeQuestTab({
             </div>
           ))}
         </div>
-      </div>
+      </motion.div>
     );
   }
 

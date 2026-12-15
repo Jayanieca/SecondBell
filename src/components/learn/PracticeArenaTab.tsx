@@ -218,14 +218,22 @@ export function PracticeArenaTab({
               tone="cyan"
             />
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate(`/arena/${level.id}`)}
-          >
-            <Maximize2 className="h-3.5 w-3.5 text-[#22D3EE]" />
-            <span>Open Full Coding Arena</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {completedIndices.length >= 2 && (
+              <Button variant="primary" size="sm" onClick={onProceedToBoss}>
+                <span>Ready · Challenge Boss</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(`/arena/${level.id}`)}
+            >
+              <Maximize2 className="h-3.5 w-3.5 text-[#22D3EE]" />
+              <span>Open Full Coding Arena</span>
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2">

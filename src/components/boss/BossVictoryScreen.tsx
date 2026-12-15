@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { ArrowRight, Award, Compass, Eye, Sparkles, Unlock } from 'lucide-react';
 import type { AchievementDef, Level } from '../../types/curriculum';
 import { BossIllustration } from '../artwork/BossIllustration';
@@ -29,9 +30,14 @@ export function BossVictoryScreen({
   onReturnToMap,
 }: BossVictoryScreenProps) {
   return (
-    <section className="sb-card sb-selection-pulse border-[#64F4C3]/45 bg-gradient-to-br from-[#0F2928] via-[#10182B] to-[#080D1A] p-6 sm:p-8">
+    <motion.section
+      initial={{ opacity: 0, scale: 0.97, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+      className="sb-card border-[#64F4C3]/45 bg-gradient-to-br from-[#0D2722] via-[#0E1628] to-[#060A14] p-6 sm:p-8"
+    >
       <div className="grid items-center gap-6 md:grid-cols-[190px_1fr]">
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-[#64F4C3]/25 bg-[#080D1A]/75 p-4">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-[#64F4C3]/25 bg-[#060A14]/75 p-4">
           <BossIllustration
             levelId={level.id}
             bossName={level.boss.name}
@@ -45,11 +51,11 @@ export function BossVictoryScreen({
 
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#64F4C3]">
               <Sparkles className="h-4 w-4" />
-              Boss Defeated · {level.id}
+              <span>Boss Defeated · {level.id}</span>
             </span>
-            <span className="rounded-xl border border-[#FBBF24]/40 bg-[#FBBF24]/15 px-3 py-1 font-mono text-xs font-bold text-[#FBBF24]">
+            <span className="font-mono text-xs font-bold tabular-nums text-[#FBBF24]">
               {levelCompletedNow ? `+${level.xp} XP Verified` : `Pending ${level.xp} XP`}
             </span>
           </div>
@@ -58,7 +64,7 @@ export function BossVictoryScreen({
             {level.boss.name} Overcome!
           </h2>
 
-          <div className="rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A]/70 p-4 text-sm">
+          <div className="rounded-xl border border-[#A8B3CF]/14 bg-[#060A14]/70 p-4 text-sm">
             <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#22D3EE]">
               Skill Demonstrated
             </div>
@@ -82,7 +88,7 @@ export function BossVictoryScreen({
 
           {/* Newly Unlocked Levels & Achievements */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A]/70 p-3.5 text-xs">
+            <div className="rounded-xl border border-[#A8B3CF]/14 bg-[#060A14]/70 p-3.5 text-xs">
               <div className="flex items-center gap-1.5 font-mono font-semibold uppercase text-[#FBBF24]">
                 <Award className="h-3.5 w-3.5" />
                 <span>Achievements Earned ({unlockedAchievements.length})</span>
@@ -102,7 +108,7 @@ export function BossVictoryScreen({
               )}
             </div>
 
-            <div className="rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A]/70 p-3.5 text-xs">
+            <div className="rounded-xl border border-[#A8B3CF]/14 bg-[#060A14]/70 p-3.5 text-xs">
               <div className="flex items-center gap-1.5 font-mono font-semibold uppercase text-[#64F4C3]">
                 <Unlock className="h-3.5 w-3.5" />
                 <span>Progression Unlocked</span>
@@ -126,7 +132,7 @@ export function BossVictoryScreen({
 
           <div className="flex flex-wrap gap-2.5 pt-2">
             <Button variant="primary" onClick={onContinueJourney}>
-              <span>Continue Journey</span>
+              <span>{nextLevelTitle ? `Continue: ${nextLevelTitle}` : 'Continue Journey'}</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
             <Button variant="secondary" onClick={onReviewSolution}>
@@ -140,6 +146,6 @@ export function BossVictoryScreen({
           </div>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

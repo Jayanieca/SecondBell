@@ -8,8 +8,8 @@ export function AboutPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 pb-12">
-      <div className="sb-card p-6 sm:p-8">
-        <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
+      <div className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
+        <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
           About SECOND BELL · Track B
         </span>
         <h1 className="mt-2 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">

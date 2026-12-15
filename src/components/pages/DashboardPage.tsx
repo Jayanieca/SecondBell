@@ -3,26 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
-  Bot,
   Calendar,
   CheckCircle2,
   Circle,
   Code2,
-  Compass,
   Flame,
-  FolderGit2,
   Radar,
   Route,
-  ShieldCheck,
-  Sparkles,
   Swords,
-  Target,
-  TrendingUp,
-  Zap,
 } from 'lucide-react';
 import {
   getEarnedXp,
-  getMissingPrerequisites,
   getNextEligibleQuest,
   getPassedQuizCount,
   getPlayerRank,
@@ -32,12 +23,10 @@ import {
   isLevelCompleted,
   levels,
   levelsById,
-  worlds,
 } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
-import { WorldLandscape } from '../artwork/WorldLandscape';
+import { getGuidedJourneyAction } from '../../utils/guidedJourney';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
-import { XpBar } from '../rpg/XpBar';
 import { Button } from '../ui/Button';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
 
@@ -53,6 +42,7 @@ export function DashboardPage({ user }: DashboardPageProps) {
   const lastLevel = levelsById[lastId] ?? levels[0];
   const nextEligibleId = getNextEligibleQuest(user);
   const nextLevel = levelsById[nextEligibleId] ?? levels[0];
+  const guided = getGuidedJourneyAction(user);
 
   const earnedXp = getEarnedXp(user);
   const rank = getPlayerRank(earnedXp);
@@ -61,8 +51,6 @@ export function DashboardPage({ user }: DashboardPageProps) {
 
   const routeClearedCount = route.sequence.filter((id) => isLevelCompleted(id, user)).length;
   const verifiedLevelsCount = levels.filter((l) => isLevelCompleted(l.id, user)).length;
-
-  const lastLevelWorldIdx = Math.max(0, worlds.findIndex((w) => w.levelIds.includes(lastLevel.id)));
 
   // Coding problems solved
   const solvedExercisesCount = useMemo(() => {
@@ -197,37 +185,33 @@ export function DashboardPage({ user }: DashboardPageProps) {
 
   return (
     <div className="space-y-8 pb-12">
-      {/* A. PERSONALISED WELCOME BANNER */}
-      <section className="relative overflow-hidden rounded-[20px] border border-[#64F4C3]/30 bg-gradient-to-r from-[#10182B] via-[#14213D] to-[#0A101F] p-6 sm:p-8 shadow-2xl">
+      {/* A. PERSONALISED WORKSPACE HERO */}
+      <section className="sb-card sb-glow-border relative overflow-hidden bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
         <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="flex flex-wrap items-center gap-5">
             <PlayerAvatar user={user} size="lg" showBadge />
             <div>
-              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[#64F4C3]">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>
-                  {isNewUser ? 'Your adventure begins here' : `Rank ${rank.level} · ${rank.title}`}
-                </span>
+              <div className="font-mono text-xs uppercase tracking-[0.18em] text-[#64F4C3]">
+                {isNewUser ? 'Personalised Workspace' : `Rank ${rank.level} · ${rank.title}`}
               </div>
-              <h1 className="mt-1 text-2xl sm:text-3xl lg:text-4xl font-bold text-[#F8FAFC]">
-                {isNewUser ? 'Welcome to Second Bell' : `Welcome back, ${user.name}!`}
+              <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl lg:text-4xl">
+                {isNewUser ? 'Welcome to SECOND BELL' : `Welcome back, ${user.name}`}
               </h1>
-              <p className="mt-1 text-xs sm:text-sm text-[#A8B3CF]">
-                Target Career:{' '}
-                <strong className="text-[#22D3EE]">{user.role}</strong> · Active World:{' '}
+              <p className="mt-1 mb-0 text-xs text-[#A8B3CF] sm:text-sm">
+                Target Career: <strong className="text-[#22D3EE]">{user.role}</strong> · Active World:{' '}
                 <strong className="text-[#F8FAFC]">{lastLevel.world}</strong>
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
             <Button
               variant="primary"
               size="lg"
-              onClick={() => navigate(`/quest/${nextEligibleId}`)}
+              onClick={() => navigate(guided.to)}
             >
               <BookOpen className="h-4 w-4" />
-              <span>Continue Learning</span>
+              <span>{guided.ctaLabel}</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
             <Button
@@ -235,28 +219,32 @@ export function DashboardPage({ user }: DashboardPageProps) {
               size="lg"
               onClick={() => navigate('/character')}
             >
-              {user.created ? 'Wardrobe' : 'Create Character'}
+              {user.created ? 'Character Studio' : 'Create Explorer'}
             </Button>
           </div>
         </div>
 
         {/* XP Progress Bar towards next rank */}
-        <div className="mt-6 border-t border-[#A8B3CF]/15 pt-4">
+        <div className="mt-6 border-t border-[#A8B3CF]/12 pt-4">
           <div className="flex items-center justify-between font-mono text-xs text-[#A8B3CF]">
             <span>
-              Current XP: <strong className="text-[#FBBF24]">{earnedXp.toLocaleString()} XP</strong>
+              Current XP:{' '}
+              <strong className="tabular-nums text-[#FBBF24]">
+                {earnedXp.toLocaleString()} XP
+              </strong>
             </span>
             {rank.nextTitle ? (
               <span>
-                Next Rank: <strong className="text-[#64F4C3]">{rank.nextTitle}</strong> ({rank.nextXp.toLocaleString()} XP)
+                Next Rank: <strong className="text-[#64F4C3]">{rank.nextTitle}</strong> (
+                {rank.nextXp.toLocaleString()} XP)
               </span>
             ) : (
-              <span className="text-[#64F4C3] font-bold">Max Rank Achieved!</span>
+              <span className="font-bold text-[#64F4C3]">Max Rank Achieved</span>
             )}
           </div>
-          <div className="mt-2 h-2.5 w-full rounded-full bg-[#080D1A] overflow-hidden border border-[#A8B3CF]/15">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#060A14] border border-[#A8B3CF]/12">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#64F4C3] via-[#22D3EE] to-[#8B5CF6] transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#64F4C3] via-[#22D3EE] to-[#8B5CF6] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
               style={{ width: `${rank.progressPct}%` }}
             />
           </div>

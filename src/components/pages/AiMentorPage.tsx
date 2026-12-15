@@ -1,19 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   BookOpen,
   Bookmark,
-  CheckCircle2,
   ExternalLink,
-  HelpCircle,
-  Lightbulb,
   Plus,
-  RefreshCw,
   Send,
   Sparkles,
-  Trash2,
 } from 'lucide-react';
-import { levels, levelsById, worlds } from '../../data/loadCurriculum';
+import { levels, levelsById } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import { NovaAvatar } from '../artwork/NovaAvatar';
 import { Button } from '../ui/Button';
@@ -236,13 +232,13 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 pb-12">
       {/* Top Banner */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
         <div>
-          <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
+          <div className="flex items-center gap-2.5 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
             <NovaAvatar size="sm" />
             <span>NOVA · Personal AI Learning Companion</span>
           </div>
-          <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+          <h1 className="mt-1.5 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
             Dedicated AI Mentor Hub
           </h1>
           <p className="mt-1 mb-0 max-w-3xl text-sm text-[#A8B3CF]">
@@ -272,7 +268,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
             Open Active Quest
           </Button>
         </div>
-      </div>
+      </header>
 
       {/* 3-Column Layout */}
       <div className="grid gap-6 lg:grid-cols-[280px_1fr_320px]">
@@ -370,18 +366,21 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
           </div>
 
           {/* Messages Container */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#10182B]/90">
+          <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#0B1222]/90">
             {activeSession.messages.map((m, idx) => (
-              <div
-                key={idx}
+              <motion.div
+                key={`${activeSession.id}-${idx}`}
+                initial={user.preferences.reducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
                 className={`flex gap-3 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {m.sender === 'nova' && <NovaAvatar size="sm" className="mt-1" />}
                 <div
                   className={`max-w-[80%] rounded-2xl p-4 text-sm leading-relaxed ${
                     m.sender === 'user'
-                      ? 'rounded-tr-none bg-[#22D3EE] text-[#080D1A] font-medium'
-                      : 'rounded-tl-none border border-[#A8B3CF]/20 bg-[#17223B] text-[#F8FAFC]'
+                      ? 'rounded-tr-none bg-[#22D3EE] text-[#060A14] font-medium'
+                      : 'rounded-tl-none border border-[#A8B3CF]/18 bg-[#152038] text-[#F8FAFC]'
                   }`}
                 >
                   <div className="whitespace-pre-wrap">{m.text}</div>
@@ -399,7 +398,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
                     )}
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
             {loading && <LoadingSkeleton lines={3} />}
           </div>

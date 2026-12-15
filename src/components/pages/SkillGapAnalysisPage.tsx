@@ -26,11 +26,14 @@ export function SkillGapAnalysisPage({
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
         <div>
-          <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
             Skill Gap Analysis · {blueprint.displayName}
           </span>
+          <h1 className="mt-1.5 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+            Competency Radar & Priority Gaps
+          </h1>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -43,7 +46,7 @@ export function SkillGapAnalysisPage({
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
-      </div>
+      </header>
 
       <AssessmentResultsDashboard
         user={user}

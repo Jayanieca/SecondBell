@@ -253,12 +253,13 @@ export function BossBattleArena({
       {/* THEMED BOSS ARENA BANNER & BATTLE HUD */}
       <section className={`sb-card bg-gradient-to-br p-5 sm:p-7 ${arenaTheme}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1 font-mono text-xs font-semibold uppercase tracking-widest text-[#C4B5FD]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+            <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-[0.18em] text-[#C4B5FD]">
               <Swords className="h-3.5 w-3.5" />
-              Boss Encounter · {level.id}
+              <span>Challenge Mode · {level.id}</span>
             </span>
-            <span className="rounded-xl border border-[#FBBF24]/35 bg-[#FBBF24]/15 px-3 py-1 font-mono text-xs font-bold text-[#FBBF24]">
+            <span className="text-[#A8B3CF]/50" aria-hidden="true">·</span>
+            <span className="font-bold tabular-nums text-[#FBBF24]">
               +{level.xp} XP
             </span>
           </div>
@@ -274,7 +275,7 @@ export function BossBattleArena({
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
                 timedMode
                   ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]'
-                  : 'border-[#A8B3CF]/25 bg-[#080D1A]/70 text-[#A8B3CF] hover:text-[#F8FAFC]'
+                  : 'border-[#A8B3CF]/20 bg-[#060A14]/70 text-[#A8B3CF] hover:text-[#F8FAFC]'
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -288,7 +289,7 @@ export function BossBattleArena({
         {/* Combatants Stage */}
         <div className="mt-6 grid items-center gap-6 md:grid-cols-[1fr_auto_1fr]">
           {/* Challenger Side */}
-          <div className="rounded-2xl border border-[#64F4C3]/25 bg-[#080D1A]/75 p-4">
+          <div className="rounded-2xl border border-[#64F4C3]/22 bg-[#060A14]/78 p-4">
             <div className="flex items-center gap-3.5">
               <PlayerAvatar user={user} size="md" showBadge />
               <div className="min-w-0 flex-1">
@@ -307,9 +308,9 @@ export function BossBattleArena({
                   {playerReadinessPct}%
                 </span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#17223B]">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#152038]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#22D3EE] to-[#64F4C3] transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-[#22D3EE] to-[#64F4C3] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
                   style={{ width: `${Math.max(8, playerReadinessPct)}%` }}
                 />
               </div>
@@ -318,7 +319,7 @@ export function BossBattleArena({
 
           {/* VS Emblem */}
           <div className="flex flex-col items-center justify-center gap-1 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#FBBF24]/40 bg-[#17223B] font-mono text-xs font-bold text-[#FBBF24]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#FBBF24]/40 bg-[#152038] font-mono text-xs font-bold text-[#FBBF24]">
               VS
             </div>
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#A8B3CF]">
@@ -327,7 +328,7 @@ export function BossBattleArena({
           </div>
 
           {/* Boss Side */}
-          <div className="rounded-2xl border border-[#8B5CF6]/35 bg-[#080D1A]/75 p-4">
+          <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#060A14]/78 p-4">
             <div className="flex items-center gap-4">
               <BossIllustration
                 levelId={level.id}
@@ -357,9 +358,9 @@ export function BossBattleArena({
                   {bossIntegrityPct}%
                 </span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#17223B]">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#152038]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#FB7185] via-[#FBBF24] to-[#8B5CF6] transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-[#FB7185] via-[#FBBF24] to-[#8B5CF6] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
                   style={{ width: `${bossIntegrityPct}%` }}
                 />
               </div>

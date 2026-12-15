@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   BookOpen,
@@ -291,7 +292,7 @@ export function LearningQuestPage({
 
         {/* CENTRAL WORKSPACE: Header + 6 Persistent Tabs */}
         <div className="min-w-0 space-y-5">
-          {/* Level Banner */}
+          {/* Level Banner & Quest Stage Pipeline */}
           <header className="sb-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -301,7 +302,7 @@ export function LearningQuestPage({
                 <span className="text-[#A8B3CF]" aria-hidden="true">·</span>
                 <span className="text-[#A8B3CF]">{level.difficulty}</span>
                 <span className="text-[#A8B3CF]" aria-hidden="true">·</span>
-                <span className="font-bold text-[#FBBF24]">{level.xp} XP</span>
+                <span className="font-bold tabular-nums text-[#FBBF24]">{level.xp} XP</span>
               </div>
 
               {levelVerified ? (
@@ -321,6 +322,35 @@ export function LearningQuestPage({
               {level.title}
             </h1>
             <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">{level.objective}</p>
+
+            {/* Stage flow indicator */}
+            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#A8B3CF]/12 pt-4 text-xs sm:grid-cols-4">
+              {[
+                { id: 'learn' as const, label: '1. Study Notes', done: (user.readingProgress[level.id] ?? 0) >= 80 || visited },
+                { id: 'quiz' as const, label: '2. Knowledge Quest', done: quizOk },
+                { id: 'practice' as const, label: '3. Practice Arena', done: practiceOk },
+                { id: 'boss' as const, label: '4. Boss Battle', done: bossOk },
+              ].map((st) => {
+                const isCurrentStage = activeTab === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setActiveTab(st.id)}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
+                      isCurrentStage
+                        ? 'border-[#22D3EE] bg-[#152038] text-[#F8FAFC]'
+                        : st.done
+                        ? 'border-[#64F4C3]/30 bg-[#0B1222] text-[#64F4C3]'
+                        : 'border-[#A8B3CF]/12 bg-[#0B1222] text-[#A8B3CF] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    <span className="truncate font-medium">{st.label}</span>
+                    {st.done && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#64F4C3]" />}
+                  </button>
+                );
+              })}
+            </div>
           </header>
 
           {/* 6 Level Navigation Tabs */}
@@ -341,8 +371,8 @@ export function LearningQuestPage({
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'border-[#64F4C3] bg-[#17223B] text-[#64F4C3]'
-                      : 'border-[#A8B3CF]/15 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
+                      ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
+                      : 'border-[#A8B3CF]/15 bg-[#0B1222] text-[#A8B3CF] hover:text-[#F8FAFC]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -353,62 +383,70 @@ export function LearningQuestPage({
           </div>
 
           {/* Active Tab Content */}
-          {activeTab === 'overview' && (
-            <OverviewTab
-              level={level}
-              user={user}
-              onStartLearning={() => setActiveTab('learn')}
-              onSelectLevel={(id) => navigate(`/quest/${id}`)}
-            />
-          )}
+          <motion.div
+            key={`${level.id}-${activeTab}`}
+            initial={user.preferences.reducedMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {activeTab === 'overview' && (
+              <OverviewTab
+                level={level}
+                user={user}
+                onStartLearning={() => setActiveTab('learn')}
+                onContinueStage={(tab) => setActiveTab(tab)}
+                onSelectLevel={(id) => navigate(`/quest/${id}`)}
+              />
+            )}
 
-          {activeTab === 'learn' && (
-            <LearnTab
-              level={level}
-              user={user}
-              focusMode={focusMode}
-              onToggleFocusMode={toggleFocusMode}
-              onUpdateReadingProgress={(pct) =>
-                onUpdateReadingProgress(level.id, pct)
-              }
-              onToggleBookmark={() => onToggleBookmark(level.id)}
-              onSaveNote={(note) => onSaveNote(level.id, note)}
-              onSetFontSize={onSetFontSize}
-              onProceedToQuiz={() => setActiveTab('quiz')}
-            />
-          )}
+            {activeTab === 'learn' && (
+              <LearnTab
+                level={level}
+                user={user}
+                focusMode={focusMode}
+                onToggleFocusMode={toggleFocusMode}
+                onUpdateReadingProgress={(pct) =>
+                  onUpdateReadingProgress(level.id, pct)
+                }
+                onToggleBookmark={() => onToggleBookmark(level.id)}
+                onSaveNote={(note) => onSaveNote(level.id, note)}
+                onSetFontSize={onSetFontSize}
+                onProceedToQuiz={() => setActiveTab('quiz')}
+              />
+            )}
 
-          {activeTab === 'quiz' && (
-            <KnowledgeQuestTab
-              level={level}
-              user={user}
-              onRecordScore={(id, score, total) => onRecordScore(id, score, total)}
-              onProceedToPractice={() => setActiveTab('practice')}
-            />
-          )}
+            {activeTab === 'quiz' && (
+              <KnowledgeQuestTab
+                level={level}
+                user={user}
+                onRecordScore={(id, score, total) => onRecordScore(id, score, total)}
+                onProceedToPractice={() => setActiveTab('practice')}
+              />
+            )}
 
-          {activeTab === 'practice' && (
-            <PracticeArenaTab
-              level={level}
-              user={user}
-              onTogglePractice={onTogglePractice}
-              onMarkPracticePassed={onMarkPracticePassed}
-              onSaveSubmission={onSaveSubmission}
-              onMarkDemoCleared={onMarkDemoCleared}
-              onProceedToBoss={() => setActiveTab('boss')}
-            />
-          )}
+            {activeTab === 'practice' && (
+              <PracticeArenaTab
+                level={level}
+                user={user}
+                onTogglePractice={onTogglePractice}
+                onMarkPracticePassed={onMarkPracticePassed}
+                onSaveSubmission={onSaveSubmission}
+                onMarkDemoCleared={onMarkDemoCleared}
+                onProceedToBoss={() => setActiveTab('boss')}
+              />
+            )}
 
-          {activeTab === 'boss' && (
-            <BossBattleTab
-              level={level}
-              user={user}
-              onToggleBossCleared={onToggleBossCleared}
-              onSaveSubmission={onSaveSubmission}
-            />
-          )}
+            {activeTab === 'boss' && (
+              <BossBattleTab
+                level={level}
+                user={user}
+                onToggleBossCleared={onToggleBossCleared}
+                onSaveSubmission={onSaveSubmission}
+              />
+            )}
 
-          {activeTab === 'resources' && <ResourcesTab level={level} />}
+            {activeTab === 'resources' && <ResourcesTab level={level} />}
+          </motion.div>
         </div>
 
         {/* RIGHT SIDEBAR: Character, XP, Checklist, Mentor & Quick Resources */}

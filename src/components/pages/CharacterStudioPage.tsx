@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -167,7 +168,7 @@ export function CharacterStudioPage({
     setStep(targetStep);
   };
 
-  const handleConfirmAndEnter = () => {
+  const persistDraftAndGo = (destination: string, customTitle?: string) => {
     const trimmed = nameInput.trim();
     if (!trimmed) {
       setNameError('Enter a player name (1–24 characters).');
@@ -184,11 +185,11 @@ export function CharacterStudioPage({
 
     onSaveProfile(finalProfile);
     showToast(
-      draft.created ? 'Character profile updated' : 'Welcome to SECOND BELL!',
+      customTitle ?? (draft.created ? 'Character profile updated' : 'Explorer ready!'),
       `${finalProfile.name} · ${CHARACTER_ARCHETYPES[finalProfile.type]?.name}`,
       'success'
     );
-    navigate('/dashboard');
+    navigate(destination);
   };
 
   const currentArchetype =
@@ -208,17 +209,17 @@ export function CharacterStudioPage({
   return (
     <div className="space-y-6 pb-8">
       {/* Studio Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
         <div>
-          <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
-            Character Creation Forge
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
+            Character Creation Studio
           </span>
           <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
-            Shape Your SECOND BELL Explorer
+            Shape Your Explorer &amp; Career Path
           </h1>
         </div>
 
-        {/* Step Navigation Pills */}
+        {/* Step Navigation */}
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Creation steps">
           {STEPS.map((s) => (
             <button
@@ -227,10 +228,10 @@ export function CharacterStudioPage({
               role="tab"
               aria-selected={step === s.id}
               onClick={() => validateAndGoToStep(s.id)}
-              className={`rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+              className={`whitespace-nowrap rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
                 step === s.id
-                  ? 'border-[#64F4C3] bg-[#17223B] text-[#64F4C3]'
-                  : 'border-[#A8B3CF]/20 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
+                  ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
+                  : 'border-[#A8B3CF]/18 bg-[#0B1222] text-[#A8B3CF] hover:text-[#F8FAFC]'
               }`}
             >
               {s.label}
@@ -244,26 +245,34 @@ export function CharacterStudioPage({
         <section className="mx-auto max-w-4xl">
           <div className="sb-card sb-glow-border grid gap-8 p-6 sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
             {/* Character Stage Preview */}
-            <div className="relative flex min-h-[340px] flex-col items-center justify-center overflow-hidden rounded-[20px] border border-[#8B5CF6]/35 bg-[radial-gradient(circle_at_50%_35%,#2B336B_0%,#10182B_58%,#080D1A_100%)] p-6">
-              <div className="pointer-events-none absolute inset-x-10 bottom-10 h-10 rounded-full bg-[#64F4C3]/20 blur-xl" />
-              <div className="w-full max-w-[210px]">
+            <div className="relative flex min-h-[360px] flex-col items-center justify-center overflow-hidden rounded-[20px] border border-[#64F4C3]/25 bg-[radial-gradient(circle_at_50%_38%,#1D2852_0%,#0B1222_64%,#060A14_100%)] p-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-12 bottom-10 h-12 rounded-full bg-[#64F4C3]/20 blur-xl"
+              />
+              <motion.div
+                initial={user.preferences.reducedMotion ? false : { scale: 0.94, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full max-w-[215px]"
+              >
                 <CharacterPortrait
                   profile={draft}
                   className="w-full"
                   label="Final explorer preview"
                 />
-              </div>
-              <div className="mt-2 h-3 w-44 rounded-full border border-[#64F4C3]/50 bg-gradient-to-r from-[#8B5CF6]/35 via-[#22D3EE]/45 to-[#64F4C3]/35 shadow-[0_0_24px_rgba(34,211,238,0.45)]" />
+              </motion.div>
+              <div className="mt-2 h-2.5 w-44 rounded-full border border-[#64F4C3]/45 bg-gradient-to-r from-[#22D3EE]/30 via-[#64F4C3]/45 to-[#8B5CF6]/30 shadow-[0_0_24px_rgba(100,244,195,0.35)]" />
               <span className="mt-3 font-mono text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
                 {currentArchetype.name}
               </span>
             </div>
 
-            {/* Confirmation Profile Card */}
+            {/* Confirmation Profile & Guided Onboarding Actions */}
             <div className="space-y-5">
               <div>
-                <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
-                  Step 05 / Character Profile Card
+                <span className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#64F4C3]">
+                  Step 05 · Explorer Profile Ready
                 </span>
                 <h2 className="mt-1 text-3xl font-bold text-[#F8FAFC]">
                   {nameInput.trim() || 'Explorer'}
@@ -286,7 +295,7 @@ export function CharacterStudioPage({
                   </div>
                 </div>
                 <div className="sb-surface p-3.5">
-                  <div className="font-mono text-[#A8B3CF]">TARGET CAREER</div>
+                  <div className="font-mono text-[#A8B3CF]">CAREER PATH</div>
                   <div className="mt-1 font-semibold text-[#64F4C3]">
                     {draft.exploringBeforeDeciding
                       ? 'Exploring Skills First'
@@ -295,35 +304,57 @@ export function CharacterStudioPage({
                 </div>
                 <div className="sb-surface p-3.5">
                   <div className="font-mono text-[#A8B3CF]">STARTING LEVEL</div>
-                  <div className="mt-1 font-mono font-bold text-[#F8FAFC]">
+                  <div className="mt-1 font-mono font-bold tabular-nums text-[#F8FAFC]">
                     Level {user.created ? rank.level : 1} · {user.created ? earnedXp : 0} XP
                   </div>
                 </div>
                 <div className="sb-surface p-3.5">
-                  <div className="font-mono text-[#A8B3CF]">STARTING WORLD</div>
-                  <div className="mt-1 font-semibold text-[#22D3EE]">
-                    {worlds[0]?.name}
+                  <div className="font-mono text-[#A8B3CF]">NEXT QUEST</div>
+                  <div className="mt-1 truncate font-semibold text-[#22D3EE]">
+                    {recommendedQuest.id}: {recommendedQuest.title}
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#FBBF24]/30 bg-[#FBBF24]/10 p-3.5 text-xs">
-                <div className="font-mono font-semibold uppercase text-[#FBBF24]">
-                  First Recommended Quest
+              <div className="rounded-xl border border-[#22D3EE]/25 bg-[#0D162B] p-4 text-xs">
+                <div className="font-mono font-semibold uppercase tracking-wider text-[#22D3EE]">
+                  Recommended Starting Path
                 </div>
-                <div className="mt-1 text-sm font-semibold text-[#F8FAFC]">
-                  {recommendedQuest.id}: {recommendedQuest.title} ({recommendedQuest.xp} XP)
-                </div>
+                <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
+                  Take the quick diagnostic to surface your strongest areas and skill gaps, or jump straight into{' '}
+                  <strong className="text-[#F8FAFC]">
+                    {recommendedQuest.id}: {recommendedQuest.title}
+                  </strong>.
+                </p>
               </div>
 
-              <div className="flex flex-wrap gap-3 pt-1">
-                <Button variant="primary" size="lg" onClick={handleConfirmAndEnter}>
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() =>
+                    persistDraftAndGo(
+                      (user.diagnosticHistory?.length ?? 0) === 0 ? '/assessment' : '/dashboard'
+                    )
+                  }
+                >
                   <UserCheck className="h-4 w-4" />
-                  Enter SECOND BELL
+                  <span>
+                    {(user.diagnosticHistory?.length ?? 0) === 0
+                      ? 'Save & Take Skill Assessment'
+                      : 'Save & Open Dashboard'}
+                  </span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
-                <Button variant="secondary" size="lg" onClick={() => setStep(3)}>
-                  Edit Character
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => persistDraftAndGo(`/quest/${recommendedQuest.id}`)}
+                >
+                  <span>Start {recommendedQuest.id} Quest</span>
+                </Button>
+                <Button variant="ghost" size="lg" onClick={() => setStep(3)}>
+                  Edit Look
                 </Button>
               </div>
             </div>
@@ -605,39 +636,43 @@ export function CharacterStudioPage({
             </div>
           </div>
 
-          {/* CENTRE: Magical Live Character Stage */}
-          <div className="sb-card relative flex min-h-[440px] flex-col items-center justify-between overflow-hidden border-[#8B5CF6]/35 bg-[radial-gradient(circle_at_50%_30%,#272E63_0%,#10182B_58%,#080D1A_100%)] p-6">
-            {/* Atmospheric Floating Particles */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-              <span className="sb-twinkle absolute top-10 left-12 h-1.5 w-1.5 rounded-full bg-[#64F4C3]" />
-              <span className="sb-twinkle absolute top-20 right-14 h-2 w-2 rounded-full bg-[#22D3EE]" style={{ animationDelay: '0.8s' }} />
-              <span className="sb-twinkle absolute bottom-28 left-16 h-1.5 w-1.5 rounded-full bg-[#FBBF24]" style={{ animationDelay: '1.4s' }} />
-              <span className="sb-twinkle absolute bottom-32 right-20 h-1.5 w-1.5 rounded-full bg-[#8B5CF6]" style={{ animationDelay: '0.4s' }} />
-            </div>
+          {/* CENTRE: Interactive Live Character Stage */}
+          <div className="sb-card relative flex min-h-[450px] flex-col items-center justify-between overflow-hidden border-[#22D3EE]/25 bg-[radial-gradient(circle_at_50%_36%,#1E2753_0%,#0B1222_62%,#060A14_100%)] p-6">
+            {/* Orbital stage rings */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 360 360"
+              className="pointer-events-none absolute inset-0 h-full w-full opacity-35"
+            >
+              <circle cx="180" cy="175" r="118" fill="none" stroke="#64F4C3" strokeOpacity="0.2" strokeDasharray="4 8" />
+              <circle cx="180" cy="175" r="146" fill="none" stroke="#22D3EE" strokeOpacity="0.14" />
+            </svg>
 
-            <div className="relative z-10 flex w-full items-center justify-between">
-              <span className="rounded-lg border border-[#22D3EE]/30 bg-[#080D1A]/75 px-3 py-1 font-mono text-xs font-semibold text-[#22D3EE]">
+            <div className="relative z-10 flex w-full items-center justify-between text-xs font-mono">
+              <span className="font-semibold tracking-wider text-[#22D3EE]">
                 {currentArchetype.name}
               </span>
-              <span className="font-mono text-xs text-[#FBBF24]">
+              <span className="tabular-nums text-[#FBBF24]">
                 LV.{user.created ? rank.level : 1}
               </span>
             </div>
 
             {/* Live SVG Explorer on Glowing Pedestal */}
             <div className="relative z-10 my-4 flex flex-col items-center">
-              <div
+              <motion.div
                 key={pulseKey}
-                className="sb-selection-pulse sb-float-slow w-[220px] sm:w-[250px]"
+                initial={user.preferences.reducedMotion ? false : { scale: 0.96, opacity: 0.85 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                className="sb-float-slow w-[225px] sm:w-[255px]"
               >
                 <CharacterPortrait
                   profile={draft}
-                  className="w-full drop-shadow-[0_18px_28px_rgba(8,13,26,0.9)]"
+                  className="w-full drop-shadow-[0_18px_28px_rgba(6,10,20,0.9)]"
                   label="Live customisable explorer"
                 />
-              </div>
-              {/* Glowing Holographic Platform */}
-              <div className="relative -mt-3 h-5 w-52 rounded-full border border-[#64F4C3]/60 bg-gradient-to-r from-[#8B5CF6]/40 via-[#22D3EE]/50 to-[#64F4C3]/40 shadow-[0_0_32px_rgba(100,244,195,0.45)]" />
+              </motion.div>
+              <div className="relative -mt-3 h-4 w-52 rounded-full border border-[#64F4C3]/50 bg-gradient-to-r from-[#8B5CF6]/30 via-[#22D3EE]/45 to-[#64F4C3]/35 shadow-[0_0_28px_rgba(100,244,195,0.4)]" />
               <div className="mt-1 h-2 w-36 rounded-full bg-[#22D3EE]/20 blur-md" />
             </div>
 
@@ -645,7 +680,7 @@ export function CharacterStudioPage({
             <div className="relative z-10 flex flex-wrap items-center justify-center gap-2.5">
               <Button variant="secondary" size="sm" onClick={handleRandomise}>
                 <Shuffle className="h-3.5 w-3.5 text-[#22D3EE]" />
-                Randomise Appearance
+                Randomise Look
               </Button>
               <Button variant="ghost" size="sm" onClick={handleResetAppearance}>
                 <RotateCcw className="h-3.5 w-3.5" />

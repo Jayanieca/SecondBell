@@ -345,20 +345,26 @@ export function LearnTab({
             <ArrowLeft className="h-4 w-4" />
             Previous Section
           </Button>
-          <span className="font-mono text-xs text-[#A8B3CF]">
+          <span className="font-mono text-xs tabular-nums text-[#A8B3CF]">
             Section {activeSection + 1} of {SECTIONS.length}
           </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={activeSection === SECTIONS.length - 1}
-            onClick={() =>
-              setActiveSection((s) => Math.min(SECTIONS.length - 1, s + 1))
-            }
-          >
-            Next Section
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+          {activeSection < SECTIONS.length - 1 ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setActiveSection((s) => Math.min(SECTIONS.length - 1, s + 1))
+              }
+            >
+              Next Section
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button variant="primary" size="sm" onClick={onProceedToQuiz}>
+              <span>Continue to Knowledge Quest</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </article>
 

@@ -1,28 +1,16 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Award,
-  BookOpen,
   CheckCircle2,
-  Clock,
-  ExternalLink,
   FolderGit2,
-  Lock,
-  Plus,
-  Route,
   Search,
-  Send,
-  ShieldCheck,
-  Sparkles,
   Star,
-  Terminal,
-  Trash2,
   Wrench,
 } from 'lucide-react';
 import { getRoute, isLevelCompleted, roles } from '../../data/loadCurriculum';
 import { PROJECT_CATALOG, type ProjectCatalogItem } from '../../data/projectCatalog';
 import type { ProjectStatus, ProjectWorkspaceRecord, UserProfile } from '../../types/curriculum';
-import { NovaAvatar } from '../artwork/NovaAvatar';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
@@ -180,24 +168,19 @@ export function ProjectArenaPage({
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Top Header & Holographic Workshop Banner */}
-      <div className="sb-card relative overflow-hidden p-6 sm:p-8">
-        <div className="pointer-events-none absolute inset-0 opacity-15">
-          <div className="absolute top-0 right-0 h-96 w-96 rounded-full bg-[#22D3EE] blur-3xl" />
-          <div className="absolute bottom-0 left-0 h-96 w-96 rounded-full bg-[#8B5CF6] blur-3xl" />
-        </div>
-
-        <div className="relative z-10 flex flex-wrap items-end justify-between gap-6">
+      {/* Top Header */}
+      <header className="sb-card border-[#22D3EE]/25 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
+            <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
               <Wrench className="h-4 w-4" />
               <span>Project Arena · Innovation Workshop</span>
             </div>
             <h1 className="text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
-              Turn knowledge into something you can demonstrate.
+              Turn knowledge into demonstrable builds.
             </h1>
-            <p className="max-w-2xl text-sm text-[#A8B3CF]">
-              Build practical applications, draft repository evidence, and conquer career capstone challenges to prepare for high-impact technical interviews.
+            <p className="max-w-2xl mb-0 text-sm text-[#A8B3CF]">
+              Architect practical applications, record repository milestones, and complete career capstone challenges for your technical portfolio.
             </p>
           </div>
 
@@ -219,7 +202,7 @@ export function ProjectArenaPage({
             </Button>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[#A8B3CF]/15 pb-4">
@@ -306,18 +289,18 @@ export function ProjectArenaPage({
               return (
                 <div key={item.id} className="sb-card flex flex-col justify-between p-5 space-y-4">
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-semibold text-[#22D3EE]">{item.category}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                      <span className="font-semibold text-[#22D3EE]">{item.category}</span>
                       <span
-                        className={`font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                        className={`font-semibold ${
                           item.difficulty === 'Beginner'
-                            ? 'bg-[#64F4C3]/15 text-[#64F4C3]'
+                            ? 'text-[#64F4C3]'
                             : item.difficulty === 'Intermediate'
-                            ? 'bg-[#22D3EE]/15 text-[#22D3EE]'
-                            : 'bg-[#8B5CF6]/15 text-[#C4B5FD]'
+                            ? 'text-[#22D3EE]'
+                            : 'text-[#C4B5FD]'
                         }`}
                       >
-                        {item.difficulty}
+                        · {item.difficulty}
                       </span>
                     </div>
 
@@ -376,6 +359,28 @@ export function ProjectArenaPage({
               );
             })}
           </div>
+
+          {(activeTab === 'saved' ? savedProjectsList : filteredCatalog).length === 0 && (
+            <div className="sb-card p-8 text-center space-y-3">
+              <p className="m-0 text-sm text-[#A8B3CF]">
+                {activeTab === 'saved'
+                  ? 'No project ideas starred yet. Click the star button on any project to bookmark it here.'
+                  : 'No projects match your current search or filter selection.'}
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('All');
+                  setSelectedDifficulty('All');
+                  setActiveTab('explore');
+                }}
+              >
+                {activeTab === 'saved' ? 'Explore All Projects' : 'Reset Filters'}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

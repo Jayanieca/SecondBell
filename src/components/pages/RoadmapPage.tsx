@@ -66,12 +66,12 @@ export function RoadmapPage({
   return (
     <div className="space-y-6 pb-10">
       {/* Page Header */}
-      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+      <header className="flex flex-col justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5 md:flex-row md:items-end">
         <div className="max-w-2xl">
-          <p className="m-0 text-xs font-medium text-[#64F4C3]">
-            Personalised Career Roadmap Generator · {plan.roleDisplayName}
+          <p className="m-0 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
+            Personalised Career Roadmap · {plan.roleDisplayName}
           </p>
-          <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] text-balance sm:text-4xl">
+          <h1 className="mt-1.5 text-3xl font-bold text-[#F8FAFC] text-balance sm:text-4xl">
             Your Journey to Internship Readiness
           </h1>
           <p className="mt-2 mb-0 text-sm leading-relaxed text-[#A8B3CF]">
@@ -129,7 +129,7 @@ export function RoadmapPage({
         <div
           role="tablist"
           aria-label="Roadmap view modes"
-          className="inline-flex flex-wrap gap-1.5 rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] p-1"
+          className="inline-flex flex-wrap gap-1.5 rounded-[12px] border border-[#A8B3CF]/20 bg-[#0B1222] p-1"
         >
           <button
             role="tab"

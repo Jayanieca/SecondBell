@@ -232,9 +232,9 @@ export function SkillAssessmentPage({
       {/* 1. ASSESSMENT ENTRY PAGE */}
       {viewMode === 'entry' && (
         <div className="mx-auto max-w-5xl space-y-8">
-          <section className="sb-card p-7 sm:p-10">
+          <section className="sb-card border-[#22D3EE]/25 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-7 sm:p-10">
             <div className="max-w-2xl space-y-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <div className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
                 Skill Assessment & Gap Detection
               </div>
               <h1 className="text-3xl font-bold text-[#F8FAFC] sm:text-5xl">

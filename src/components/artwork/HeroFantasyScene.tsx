@@ -7,26 +7,28 @@ interface HeroFantasySceneProps {
 }
 
 const STARS = [
-  { x: 64, y: 52, r: 1.4, delay: '0s' },
-  { x: 142, y: 88, r: 1.8, delay: '0.7s' },
-  { x: 235, y: 40, r: 1.3, delay: '1.2s' },
-  { x: 318, y: 66, r: 1.7, delay: '0.4s' },
-  { x: 430, y: 38, r: 2.0, delay: '1.5s' },
-  { x: 520, y: 74, r: 1.4, delay: '0.9s' },
-  { x: 615, y: 48, r: 1.9, delay: '1.8s' },
-  { x: 694, y: 92, r: 1.3, delay: '0.3s' },
-  { x: 750, y: 56, r: 1.6, delay: '1.1s' },
-  { x: 190, y: 145, r: 1.2, delay: '1.6s' },
-  { x: 390, y: 118, r: 1.4, delay: '0.2s' },
-  { x: 665, y: 158, r: 1.5, delay: '1.3s' },
+  { x: 58, y: 48, r: 1.3, delay: '0s' },
+  { x: 136, y: 84, r: 1.7, delay: '0.7s' },
+  { x: 224, y: 38, r: 1.2, delay: '1.2s' },
+  { x: 318, y: 66, r: 1.8, delay: '0.4s' },
+  { x: 422, y: 34, r: 2.0, delay: '1.5s' },
+  { x: 518, y: 74, r: 1.4, delay: '0.9s' },
+  { x: 615, y: 44, r: 1.9, delay: '1.8s' },
+  { x: 696, y: 88, r: 1.3, delay: '0.3s' },
+  { x: 752, y: 52, r: 1.6, delay: '1.1s' },
+  { x: 185, y: 142, r: 1.2, delay: '1.6s' },
+  { x: 386, y: 114, r: 1.4, delay: '0.2s' },
+  { x: 668, y: 156, r: 1.5, delay: '1.3s' },
+  { x: 96, y: 188, r: 1.1, delay: '2.1s' },
+  { x: 468, y: 168, r: 1.3, delay: '0.8s' },
 ];
 
-const TECH_GLYPHS = [
-  { label: '{ }', x: 148, y: 196, color: '#64F4C3', cls: 'sb-float-mid' },
-  { label: '</>', x: 325, y: 156, color: '#22D3EE', cls: 'sb-float-slow' },
-  { label: 'λ', x: 472, y: 110, color: '#8B5CF6', cls: 'sb-float-mid' },
-  { label: '01', x: 696, y: 198, color: '#FBBF24', cls: 'sb-float-slow' },
-  { label: '>_', x: 266, y: 332, color: '#64F4C3', cls: 'sb-float-mid' },
+const MOTES = [
+  { x: 186, y: 392, r: 2.2, color: '#64F4C3', cls: 'sb-float-mid' },
+  { x: 298, y: 360, r: 1.8, color: '#22D3EE', cls: 'sb-float-slow' },
+  { x: 395, y: 406, r: 2.4, color: '#64F4C3', cls: 'sb-float-mid' },
+  { x: 492, y: 358, r: 1.8, color: '#FBBF24', cls: 'sb-float-slow' },
+  { x: 618, y: 316, r: 2.0, color: '#22D3EE', cls: 'sb-float-mid' },
 ];
 
 export function HeroFantasyScene({ user }: HeroFantasySceneProps) {
@@ -35,7 +37,7 @@ export function HeroFantasyScene({ user }: HeroFantasySceneProps) {
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (user.preferences.reducedMotion) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 14;
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 16;
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 10;
     setOffset({ x: nx, y: ny });
   };
@@ -50,37 +52,59 @@ export function HeroFantasyScene({ user }: HeroFantasySceneProps) {
         viewBox="0 0 800 560"
         className="h-full w-full"
         preserveAspectRatio="xMidYMid slice"
-        aria-label="Fantasy-tech landscape showing floating islands, distant castle, futuristic spires, glowing paths, and player explorer"
+        aria-label="Atmospheric fantasy-tech horizon showing floating skill islands, distant citadel, illuminated pathway, and player explorer"
       >
         <defs>
-          <linearGradient id="hero-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#080D1A" />
-            <stop offset="52%" stopColor="#121D3D" />
-            <stop offset="100%" stopColor="#1B2A4F" />
+          <linearGradient id="hero-sky-v2" x1="0" y1="0" x2="0.2" y2="1">
+            <stop offset="0%" stopColor="#060A14" />
+            <stop offset="48%" stopColor="#0E1730" />
+            <stop offset="100%" stopColor="#162547" />
           </linearGradient>
-          <radialGradient id="hero-moon-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.34" />
-            <stop offset="55%" stopColor="#8B5CF6" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#080D1A" stopOpacity="0" />
+
+          <linearGradient id="hero-aurora" x1="0" y1="0" x2="1" y2="0.3">
+            <stop offset="0%" stopColor="#64F4C3" stopOpacity="0" />
+            <stop offset="35%" stopColor="#64F4C3" stopOpacity="0.2" />
+            <stop offset="68%" stopColor="#22D3EE" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0" />
+          </linearGradient>
+
+          <radialGradient id="hero-moon-halo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.32" />
+            <stop offset="45%" stopColor="#22D3EE" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#060A14" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="hero-path-glow" x1="0" y1="1" x2="1" y2="0">
+
+          <linearGradient id="hero-bridge-glow" x1="0" y1="1" x2="1" y2="0">
             <stop offset="0%" stopColor="#64F4C3" />
-            <stop offset="50%" stopColor="#22D3EE" />
-            <stop offset="100%" stopColor="#8B5CF6" />
+            <stop offset="52%" stopColor="#22D3EE" />
+            <stop offset="100%" stopColor="#FBBF24" />
           </linearGradient>
-          <linearGradient id="spire-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#23335C" />
-            <stop offset="100%" stopColor="#0B1122" />
+
+          <linearGradient id="hero-cliff-top" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1B5B53" />
+            <stop offset="100%" stopColor="#0E2C33" />
+          </linearGradient>
+
+          <linearGradient id="spire-grad-v2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1E2D54" />
+            <stop offset="100%" stopColor="#090F1E" />
           </linearGradient>
         </defs>
 
-        {/* Night Sky */}
-        <rect width="800" height="560" fill="url(#hero-sky)" />
+        {/* Deep Night Sky */}
+        <rect width="800" height="560" fill="url(#hero-sky-v2)" />
 
-        {/* Atmospheric Aura & Moon */}
-        <circle cx="565" cy="148" r="185" fill="url(#hero-moon-glow)" />
-        <circle cx="565" cy="148" r="56" fill="#FDE68A" opacity="0.92" />
-        <circle cx="580" cy="136" r="50" fill="#0B1328" opacity="0.16" />
+        {/* Subtle Aurora Ribbon */}
+        <path
+          d="M-40 175 Q180 112 390 164 T840 118 L840 218 Q620 250 400 205 T-40 235 Z"
+          fill="url(#hero-aurora)"
+          className="sb-cloud-drift"
+        />
+
+        {/* Moon & Atmospheric Corona */}
+        <circle cx="574" cy="142" r="205" fill="url(#hero-moon-halo)" />
+        <circle cx="574" cy="142" r="54" fill="#FEF3C7" opacity="0.94" />
+        <circle cx="590" cy="130" r="48" fill="#0B1328" opacity="0.14" />
 
         {/* Twinkling Stars */}
         {STARS.map((st, idx) => (
@@ -95,70 +119,56 @@ export function HeroFantasyScene({ user }: HeroFantasySceneProps) {
           />
         ))}
 
-        {/* Soft Drifting Clouds */}
+        {/* Far Mountain Silhouettes */}
         <g
-          opacity="0.22"
           style={{
-            transform: `translate(${offset.x * 0.25}px, ${offset.y * 0.25}px)`,
+            transform: `translate(${offset.x * 0.25}px, ${offset.y * 0.2}px)`,
             transition: 'transform 0.25s ease-out',
           }}
         >
-          <rect x="85" y="138" width="132" height="14" rx="7" fill="#22D3EE" />
-          <rect x="115" y="128" width="80" height="12" rx="6" fill="#64F4C3" />
-          <rect x="440" y="96" width="160" height="14" rx="7" fill="#8B5CF6" />
-          <rect x="612" y="162" width="120" height="12" rx="6" fill="#22D3EE" />
+          <path d="M-30 412 L104 236 L240 412 Z" fill="#0F1831" />
+          <path d="M132 412 L286 192 L438 412 Z" fill="#131F3F" />
+          <path d="M286 192 L248 250 L286 240 L314 260 L334 246 Z" fill="#38BDF8" opacity="0.25" />
+          <path d="M352 412 L498 228 L658 412 Z" fill="#0E172E" />
+          <path d="M560 412 L696 206 L830 412 Z" fill="#131E3C" />
+          <path d="M696 206 L662 262 L696 252 L726 268 Z" fill="#8B5CF6" opacity="0.22" />
         </g>
 
-        {/* Distant Mountain Range */}
-        <g
-          style={{
-            transform: `translate(${offset.x * 0.35}px, ${offset.y * 0.25}px)`,
-            transition: 'transform 0.25s ease-out',
-          }}
-        >
-          <path d="M-20 400 L110 228 L235 400 Z" fill="#131D38" />
-          <path d="M140 400 L288 188 L435 400 Z" fill="#172445" />
-          <path d="M288 188 L244 252 L286 242 L310 262 L332 248 Z" fill="#22D3EE" opacity="0.35" />
-          <path d="M350 400 L495 224 L650 400 Z" fill="#111A33" />
-          <path d="M560 400 L690 210 L820 400 Z" fill="#162242" />
-          <path d="M690 210 L656 264 L692 254 L722 270 Z" fill="#8B5CF6" opacity="0.32" />
-        </g>
+        {/* Soft Mist Layer */}
+        <ellipse cx="420" cy="396" rx="430" ry="46" fill="#22D3EE" opacity="0.06" />
 
-        {/* Floating Island Left (Magical Forest + Tech Beacon) */}
+        {/* Distant Floating Island Left (Programming Forest Outpost) */}
         <g
           className="sb-float-slow"
           style={{
-            transform: `translate(${offset.x * 0.55}px, ${offset.y * 0.4}px)`,
+            transform: `translate(${offset.x * 0.48}px, ${offset.y * 0.35}px)`,
           }}
         >
-          <path d="M74 265 L208 265 L182 316 L136 336 L98 308 Z" fill="#141F3B" />
-          <path d="M70 265 Q141 248 212 265 L196 276 L88 276 Z" fill="#64F4C3" opacity="0.72" />
-          {/* Bioluminescent pine trees */}
-          <path d="M108 262 L120 224 L132 262 Z" fill="#0F3A3D" />
-          <path d="M126 262 L141 212 L156 262 Z" fill="#145053" />
-          <path d="M150 262 L162 230 L174 262 Z" fill="#0F3A3D" />
-          <circle cx="141" cy="212" r="3" fill="#64F4C3" />
-          {/* Crystal vein */}
-          <path d="M132 292 L141 312 L150 294 Z" fill="#22D3EE" opacity="0.85" />
+          <path d="M78 268 L204 268 L178 318 L136 338 L100 310 Z" fill="#101B34" />
+          <path d="M72 268 Q141 250 210 268 L194 279 L88 279 Z" fill="#176559" />
+          <path d="M72 268 Q141 250 210 268" fill="none" stroke="#64F4C3" strokeWidth="1.5" opacity="0.7" />
+          <path d="M108 265 L120 226 L132 265 Z" fill="#0D3B3E" />
+          <path d="M126 265 L141 212 L156 265 Z" fill="#115152" />
+          <path d="M150 265 L162 232 L174 265 Z" fill="#0D3B3E" />
+          <circle cx="141" cy="212" r="2.8" fill="#64F4C3" />
+          <path d="M132 294 L141 314 L150 296 Z" fill="#22D3EE" opacity="0.78" />
         </g>
 
-        {/* Distant Illuminated Castle & Futuristic Spires */}
+        {/* Citadel & Futuristic Spires */}
         <g
           style={{
-            transform: `translate(${offset.x * 0.5}px, ${offset.y * 0.35}px)`,
+            transform: `translate(${offset.x * 0.45}px, ${offset.y * 0.3}px)`,
             transition: 'transform 0.25s ease-out',
           }}
         >
-          {/* Futuristic Tech Towers on far right */}
-          <rect x="652" y="218" width="28" height="160" rx="4" fill="url(#spire-grad)" />
-          <rect x="652" y="218" width="28" height="3" fill="#22D3EE" />
-          <rect x="660" y="236" width="4" height="70" fill="#22D3EE" opacity="0.55" />
-          <rect x="688" y="246" width="24" height="132" rx="4" fill="url(#spire-grad)" />
-          <rect x="688" y="246" width="24" height="3" fill="#8B5CF6" />
+          <rect x="656" y="218" width="26" height="162" rx="3" fill="url(#spire-grad-v2)" />
+          <rect x="656" y="218" width="26" height="2.5" fill="#22D3EE" />
+          <rect x="664" y="236" width="3" height="68" fill="#22D3EE" opacity="0.45" />
+          <rect x="690" y="246" width="22" height="134" rx="3" fill="url(#spire-grad-v2)" />
+          <rect x="690" y="246" width="22" height="2.5" fill="#8B5CF6" />
 
-          {/* Citadel Castle */}
-          <path d="M446 378 L496 312 L628 308 L672 378 Z" fill="#0A1022" />
-          {/* Castle Towers */}
+          {/* Citadel Base */}
+          <path d="M446 382 L496 312 L628 308 L672 382 Z" fill="#080E1E" />
           {[
             { x: 492, h: 98, w: 28 },
             { x: 526, h: 124, w: 32 },
@@ -167,114 +177,78 @@ export function HeroFantasyScene({ user }: HeroFantasySceneProps) {
             { x: 636, h: 94, w: 26 },
           ].map((t, idx) => (
             <g key={idx}>
-              <rect x={t.x - t.w / 2} y={320 - t.h} width={t.w} height={t.h} fill="#0E152D" />
+              <rect x={t.x - t.w / 2} y={322 - t.h} width={t.w} height={t.h} fill="#0D142B" />
               <path
-                d={`M${t.x - t.w * 0.72} ${320 - t.h} L${t.x} ${320 - t.h - t.w * 1.15} L${t.x + t.w * 0.72} ${320 - t.h} Z`}
-                fill="#17223B"
+                d={`M${t.x - t.w * 0.72} ${322 - t.h} L${t.x} ${322 - t.h - t.w * 1.15} L${t.x + t.w * 0.72} ${322 - t.h} Z`}
+                fill="#15203C"
               />
               <path
-                d={`M${t.x} ${320 - t.h - t.w * 1.15 - 16} L${t.x + 18} ${320 - t.h - t.w * 1.15 - 11} L${t.x} ${320 - t.h - t.w * 1.15 - 5} Z`}
+                d={`M${t.x} ${322 - t.h - t.w * 1.15 - 16} L${t.x + 17} ${322 - t.h - t.w * 1.15 - 11} L${t.x} ${322 - t.h - t.w * 1.15 - 5} Z`}
                 fill={idx === 2 ? '#64F4C3' : '#FBBF24'}
               />
-              <rect
-                x={t.x - 3}
-                y={320 - t.h + 18}
-                width="6"
-                height="12"
-                rx="2"
-                fill="#FBBF24"
-              />
-              <rect
-                x={t.x - 3}
-                y={320 - t.h + 40}
-                width="6"
-                height="12"
-                rx="2"
-                fill="#22D3EE"
-                opacity="0.8"
-              />
+              <rect x={t.x - 3} y={322 - t.h + 18} width="6" height="11" rx="2" fill="#FBBF24" />
+              <rect x={t.x - 3} y={322 - t.h + 38} width="6" height="11" rx="2" fill="#22D3EE" opacity="0.75" />
             </g>
           ))}
-          {/* Illuminated Archway */}
-          <path d="M551 344 V320 A14 14 0 0 1 579 320 V344 Z" fill="#FDE68A" />
+          {/* Illuminated Archway Gate */}
+          <path d="M551 346 V322 A14 14 0 0 1 579 322 V346 Z" fill="#FEF3C7" />
         </g>
 
-        {/* Magical Foreground Valley & Glowing Pathway */}
+        {/* Foreground Valley Silhouette */}
         <path
           d="M0 426 Q180 392 340 420 T800 394 L800 560 L0 560 Z"
-          fill="#0B1326"
+          fill="#091022"
         />
 
-        {/* Luminous Pathway winding toward Citadel */}
+        {/* Luminous Progression Path winding toward the Citadel */}
         <path
-          d="M270 462 C360 444, 415 415, 476 392 C515 377, 545 362, 565 344"
+          d="M274 460 C360 442, 416 414, 476 392 C516 377, 546 362, 565 346"
           fill="none"
-          stroke="url(#hero-path-glow)"
+          stroke="url(#hero-bridge-glow)"
           strokeWidth="6"
           strokeLinecap="round"
-          opacity="0.7"
+          opacity="0.55"
         />
         <path
-          d="M270 462 C360 444, 415 415, 476 392 C515 377, 545 362, 565 344"
+          d="M274 460 C360 442, 416 414, 476 392 C516 377, 546 362, 565 346"
           fill="none"
           stroke="#F8FAFC"
-          strokeWidth="2"
+          strokeWidth="1.8"
           strokeDasharray="6 10"
-          opacity="0.65"
+          className="sb-path-flow"
+          opacity="0.78"
         />
 
-        {/* Floating Foreground Hero Island + Adventurer */}
+        {/* Foreground Cliff Pedestal & Explorer */}
         <g
           style={{
-            transform: `translate(${offset.x * 0.75}px, ${offset.y * 0.55}px)`,
+            transform: `translate(${offset.x * 0.72}px, ${offset.y * 0.52}px)`,
             transition: 'transform 0.2s ease-out',
           }}
         >
-          {/* Floating Platform Rock */}
-          <path d="M168 452 L396 452 L346 518 L272 536 L202 504 Z" fill="#131D38" />
-          <path d="M160 452 Q282 430 404 452 L374 468 L188 468 Z" fill="#64F4C3" opacity="0.88" />
-          {/* Magical forest trees beside hero */}
-          <path d="M188 450 L205 398 L222 450 Z" fill="#0F3542" />
-          <path d="M342 450 L358 402 L374 450 Z" fill="#0F3542" />
+          <path d="M164 454 L398 454 L348 520 L274 538 L200 506 Z" fill="#111B33" />
+          <path d="M156 454 Q280 432 406 454 L376 470 L186 470 Z" fill="url(#hero-cliff-top)" />
+          <path d="M156 454 Q280 432 406 454" fill="none" stroke="#64F4C3" strokeWidth="1.8" opacity="0.85" />
+          <path d="M188 452 L205 398 L222 452 Z" fill="#0C313C" />
+          <path d="M342 452 L358 402 L374 452 Z" fill="#0C313C" />
 
-          {/* Adventurer Character */}
+          {/* Adventurer */}
           <g transform="translate(230 336) scale(1.06)" className="sb-float-slow">
             <PersonGraphic profile={user} />
           </g>
         </g>
 
-        {/* Floating Technical Symbols */}
-        {TECH_GLYPHS.map((g, idx) => (
-          <g
+        {/* Atmospheric Light Motes */}
+        {MOTES.map((m, idx) => (
+          <circle
             key={idx}
-            className={g.cls}
-            style={{
-              transform: `translate(${offset.x * 0.9}px, ${offset.y * 0.7}px)`,
-            }}
-          >
-            <rect
-              x={g.x - 18}
-              y={g.y - 16}
-              width="42"
-              height="28"
-              rx="9"
-              fill="#10182B"
-              fillOpacity="0.85"
-              stroke={g.color}
-              strokeOpacity="0.45"
-            />
-            <text
-              x={g.x + 3}
-              y={g.y + 3}
-              textAnchor="middle"
-              fill={g.color}
-              fontSize="13"
-              fontWeight="700"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {g.label}
-            </text>
-          </g>
+            cx={m.x}
+            cy={m.y}
+            r={m.r}
+            fill={m.color}
+            opacity="0.85"
+            className={m.cls}
+          />
         ))}
       </svg>
     </div>

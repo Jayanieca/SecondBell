@@ -52,11 +52,11 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
 
   return (
     <div className="space-y-6 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
         <div className="flex items-center gap-4">
           <PlayerAvatar user={user} size="lg" />
           <div>
-            <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#FBBF24]">
+            <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#FBBF24]">
               Trophy Room & Digital Badges
             </span>
             <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
@@ -83,7 +83,7 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
             </div>
           )}
         </div>
-      </div>
+      </header>
 
       <div className="sb-card p-5">
         <ProgressIndicator

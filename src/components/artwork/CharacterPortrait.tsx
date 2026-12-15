@@ -47,7 +47,7 @@ export function PersonGraphic({
   profile: CharacterAppearance;
   animated?: boolean;
 }) {
-  const dark = '#11162B';
+  const dark = '#0D1326';
   const skin = SKIN_HEX[profile.skin] ?? SKIN_HEX[2];
   const hair = HAIR_HEX[profile.hair] ?? HAIR_HEX[0];
   const coat = COAT_HEX[profile.coat] ?? COAT_HEX[0];
@@ -64,11 +64,9 @@ export function PersonGraphic({
   const backpack = profile.backpack ?? 1;
   const accessory = profile.accessory ?? 0;
 
-  // Body scaling for Balanced / Athletic / Compact
   const torsoScaleX = bodyStyle === 1 ? 1.07 : bodyStyle === 2 ? 0.94 : 1;
   const torsoScaleY = bodyStyle === 2 ? 0.96 : 1;
 
-  // Face geometry
   const faceRx = faceShape === 1 ? 19 : faceShape === 2 ? 9 : 15;
   const faceWidth = faceShape === 1 ? 44 : 47;
   const faceX = faceShape === 1 ? 28.5 : 27;
@@ -76,10 +74,13 @@ export function PersonGraphic({
   return (
     <g
       stroke={dark}
-      strokeWidth="2.8"
+      strokeWidth="2.5"
       strokeLinejoin="round"
       className={animated ? 'sb-char-breathe' : undefined}
     >
+      {/* Ground Contact Shadow */}
+      <ellipse cx="50" cy="114" rx="26" ry="4" fill="#050912" opacity="0.45" stroke="none" />
+
       {/* Back Layer: Backpack / Digital Cape */}
       {backpack === 1 && (
         <g>
@@ -98,17 +99,15 @@ export function PersonGraphic({
       )}
       {backpack === 3 && (
         <g>
-          <path d="M24 56Q12 78 6 102L50 93L94 102Q88 78 76 56Z" fill={coat} opacity="0.9" />
+          <path d="M24 56Q12 78 6 102L50 93L94 102Q88 78 76 56Z" fill={coat} opacity="0.88" />
           <path d="M14 96L50 88L86 96" stroke="#22D3EE" strokeWidth="2" fill="none" />
         </g>
       )}
 
       {/* Torso + Legs + Shoes */}
-      <g
-        transform={`translate(50 84) scale(${torsoScaleX} ${torsoScaleY}) translate(-50 -84)`}
-      >
-        {/* Trousers */}
-        <path d="M35 80L30 105H46L50 88L55 105H71L65 78Z" fill="#273152" />
+      <g transform={`translate(50 84) scale(${torsoScaleX} ${torsoScaleY}) translate(-50 -84)`}>
+        <path d="M35 80L30 105H46L50 88L55 105H71L65 78Z" fill="#232E4F" />
+        <path d="M47 88L50 86L53 88" stroke="#151D36" strokeWidth="2" fill="none" />
 
         {/* Shoes */}
         {shoeStyle === 0 && (
@@ -132,10 +131,17 @@ export function PersonGraphic({
           </>
         )}
 
-        {/* Outfit Body */}
+        {/* Outfit Body + Rim Highlight */}
         <path
           d="M36 51L21 77L30 83L36 74L34 87H66L64 73L71 83L80 76L65 51Z"
           fill={coat}
+        />
+        <path
+          d="M36 53L24 76M64 53L76 75"
+          stroke="#FFFFFF"
+          strokeOpacity="0.24"
+          strokeWidth="1.5"
+          fill="none"
         />
 
         {/* Outfit Style Details */}
@@ -171,7 +177,7 @@ export function PersonGraphic({
         {/* Accessory Layer */}
         {accessory === 1 && (
           <g>
-            <path d="M33 67L66 80" strokeWidth="4.2" stroke="#764633" />
+            <path d="M33 67L66 80" strokeWidth="4" stroke="#764633" />
             <circle cx="50" cy="73" r="6" fill="#FBBF24" />
             <circle cx="50" cy="73" r="2.2" fill="#64F4C3" stroke="none" />
           </g>
@@ -190,17 +196,23 @@ export function PersonGraphic({
         )}
       </g>
 
+      {/* Neck Shadow */}
+      <rect x="44" y="53" width="12" height="5" rx="2" fill="#0B1020" opacity="0.28" stroke="none" />
+
       {/* Head & Face */}
       <rect x={faceX} y="15" width={faceWidth} height="43" rx={faceRx} fill={skin} />
+      {/* Subtle Cheek Warmth */}
+      <ellipse cx="35" cy="44" rx="3.2" ry="1.6" fill="#FB7185" opacity="0.22" stroke="none" />
+      <ellipse cx="65" cy="44" rx="3.2" ry="1.6" fill="#FB7185" opacity="0.22" stroke="none" />
 
       {/* Eyes (with blinking animation) */}
       <g className={animated ? 'sb-char-blink' : undefined}>
         {eyeStyle === 0 && (
           <>
-            <circle cx="41" cy="39" r="3.1" fill={eyeColor} stroke="none" />
-            <circle cx="59" cy="39" r="3.1" fill={eyeColor} stroke="none" />
-            <circle cx="42" cy="38" r="1" fill="#FFFFFF" stroke="none" />
-            <circle cx="60" cy="38" r="1" fill="#FFFFFF" stroke="none" />
+            <circle cx="41" cy="39" r="3.2" fill={eyeColor} stroke="none" />
+            <circle cx="59" cy="39" r="3.2" fill={eyeColor} stroke="none" />
+            <circle cx="42" cy="38" r="1.1" fill="#FFFFFF" stroke="none" />
+            <circle cx="60" cy="38" r="1.1" fill="#FFFFFF" stroke="none" />
           </>
         )}
         {eyeStyle === 1 && (
@@ -220,14 +232,15 @@ export function PersonGraphic({
       </g>
 
       {/* Smile */}
-      <path d="M46 46q4 3 8 0" fill="none" strokeLinecap="round" strokeWidth="2.4" />
+      <path d="M46 46q4 3 8 0" fill="none" strokeLinecap="round" strokeWidth="2.2" />
 
-      {/* Hair */}
+      {/* Hair + Subtle Highlight */}
       <path d={hairPath} fill={hair} />
+      <path d="M35 16Q50 11 65 16" fill="none" stroke="#FFFFFF" strokeOpacity="0.18" strokeWidth="1.8" strokeLinecap="round" />
 
       {/* Glasses */}
       {glasses === 1 && (
-        <g fill="none" stroke="#F8FAFC" strokeWidth="2.2">
+        <g fill="none" stroke="#F8FAFC" strokeWidth="2.1">
           <circle cx="41" cy="39" r="7.5" />
           <circle cx="59" cy="39" r="7.5" />
           <path d="M48.5 39H51.5" />
@@ -253,14 +266,14 @@ export function PersonGraphic({
       {/* Headphones */}
       {headphones === 1 && (
         <g>
-          <path d="M24 32Q25 3 50 4Q75 3 76 32" stroke="#FBBF24" strokeWidth="5.2" fill="none" />
+          <path d="M24 32Q25 3 50 4Q75 3 76 32" stroke="#FBBF24" strokeWidth="5" fill="none" />
           <rect x="19" y="31" width="10" height="16" rx="4" fill={coat} />
           <rect x="71" y="31" width="10" height="16" rx="4" fill={coat} />
         </g>
       )}
       {headphones === 2 && (
         <g>
-          <path d="M24 33Q26 5 50 6Q74 5 76 33" stroke="#22D3EE" strokeWidth="4" fill="none" />
+          <path d="M24 33Q26 5 50 6Q74 5 76 33" stroke="#22D3EE" strokeWidth="3.8" fill="none" />
           <rect x="19" y="32" width="9" height="14" rx="3" fill="#17223B" stroke="#22D3EE" strokeWidth="2" />
           <rect x="72" y="32" width="9" height="14" rx="3" fill="#17223B" stroke="#22D3EE" strokeWidth="2" />
           <path d="M72 44L60 49" stroke="#22D3EE" strokeWidth="2" />

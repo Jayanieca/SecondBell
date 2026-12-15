@@ -54,14 +54,17 @@ export function WorldDetailPage({ user }: { user: UserProfile }) {
       </div>
 
       {/* World Header Banner */}
-      <div className="sb-card grid gap-6 overflow-hidden lg:grid-cols-[1.4fr_1fr] lg:items-center">
-        <div className="space-y-3 p-5 sm:p-6">
+      <div
+        className="sb-card grid gap-6 overflow-hidden lg:grid-cols-[1.4fr_1fr] lg:items-center"
+        style={{ borderColor: `${theme.palette.primary}38` }}
+      >
+        <div className="space-y-4 p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
             <span style={{ color: theme.palette.primary }} className="font-semibold uppercase tracking-widest">
               World 0{parsedIndex + 1} · {theme.subtitle}
             </span>
             <span className="text-[#A8B3CF]" aria-hidden="true">·</span>
-            <span className="text-[#A8B3CF]">
+            <span className="tabular-nums text-[#A8B3CF]">
               {snapshot.totalLevels} levels · {snapshot.totalXp.toLocaleString()} XP
             </span>
           </div>
@@ -81,7 +84,7 @@ export function WorldDetailPage({ user }: { user: UserProfile }) {
                   key={reqId}
                   type="button"
                   onClick={() => navigate(`/quest/${reqId}`)}
-                  className="rounded-lg border border-[#FBBF24]/35 bg-[#17223B] px-2 py-1 font-mono font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
+                  className="rounded-lg border border-[#FBBF24]/35 bg-[#152038] px-2 py-1 font-mono font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
                 >
                   {reqId}: {levelsById[reqId]?.title}
                 </button>
@@ -89,18 +92,30 @@ export function WorldDetailPage({ user }: { user: UserProfile }) {
             </div>
           )}
 
-          <div className="pt-1">
-            <ProgressIndicator
-              value={snapshot.completedLevels}
-              max={snapshot.totalLevels}
-              label={`World completion (${snapshot.earnedXp.toLocaleString()} / ${snapshot.totalXp.toLocaleString()} XP)`}
-            />
+          <div className="flex flex-wrap items-end justify-between gap-4 pt-1">
+            <div className="min-w-[220px] flex-1">
+              <ProgressIndicator
+                value={snapshot.completedLevels}
+                max={snapshot.totalLevels}
+                label={`World completion (${snapshot.earnedXp.toLocaleString()} / ${snapshot.totalXp.toLocaleString()} XP)`}
+              />
+            </div>
+
+            {snapshot.recommendedQuestId && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => navigate(`/quest/${snapshot.recommendedQuestId}`)}
+              >
+                <span>Continue {snapshot.recommendedQuestId}</span>
+              </Button>
+            )}
           </div>
         </div>
 
-        <div className="relative h-52 w-full overflow-hidden lg:h-full lg:min-h-[220px]">
+        <div className="relative h-52 w-full overflow-hidden lg:h-full lg:min-h-[240px]">
           <WorldLandscape worldIndex={parsedIndex} />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#10182B] via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D1526] via-transparent to-transparent" />
         </div>
       </div>
 

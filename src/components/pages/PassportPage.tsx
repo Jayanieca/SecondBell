@@ -3,19 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import {
   Award,
   BookOpen,
-  CheckCircle2,
   Code2,
-  Coins,
+  Compass,
   Download,
   ExternalLink,
   FolderGit2,
-  MapPin,
   Printer,
   Route,
   ShieldCheck,
   Star,
   Swords,
-  X,
+  Target,
 } from 'lucide-react';
 import {
   ACHIEVEMENTS,
@@ -184,16 +182,16 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
   return (
     <div className="space-y-8 pb-16">
       {/* Top Header / Print Button */}
-      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5 print:hidden">
         <div>
-          <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
             Official Technical Learning Record
           </span>
-          <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+          <h1 className="mt-1.5 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
             Skill Passport
           </h1>
           <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
-            A verified, distraction-free technical credential of your engineering progress.
+            A verified, portfolio-ready credential of your engineering progress.
           </p>
         </div>
 
@@ -207,61 +205,71 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
             <span>Trophy Room</span>
           </Button>
         </div>
-      </div>
+      </header>
 
       {/* A. STUDENT PROFILE HEADER */}
-      <section className="sb-card p-6 sm:p-8 space-y-6">
-        <div className="flex flex-wrap items-center gap-6">
-          <PlayerAvatar user={user} size="lg" showBadge />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC]">
-                {user.name}
-              </h2>
-              {user.nickname && (
-                <span className="text-lg font-medium text-[#22D3EE]">
-                  “{user.nickname}”
-                </span>
-              )}
-            </div>
+      <section className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8 space-y-6 print:border-slate-300">
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <div className="flex flex-wrap items-center gap-6 min-w-0 flex-1">
+            <PlayerAvatar user={user} size="lg" showBadge />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC]">
+                  {user.name}
+                </h2>
+                {user.nickname && (
+                  <span className="text-lg font-medium text-[#22D3EE]">
+                    “{user.nickname}”
+                  </span>
+                )}
+              </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#A8B3CF] font-mono">
-              <span>ID: <strong className="text-[#F8FAFC]">{user.playerId}</strong></span>
-              <span>·</span>
-              <span>{user.department}</span>
-              <span>·</span>
-              <span>{user.yearOfStudy}</span>
-              <span>·</span>
-              <span>Target Career: <strong className="text-[#64F4C3]">{user.role}</strong></span>
-            </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#A8B3CF] font-mono">
+                <span>ID: <strong className="text-[#F8FAFC]">{user.playerId}</strong></span>
+                <span aria-hidden="true">·</span>
+                <span>{user.department}</span>
+                <span aria-hidden="true">·</span>
+                <span>{user.yearOfStudy}</span>
+                <span aria-hidden="true">·</span>
+                <span>Target Career: <strong className="text-[#64F4C3]">{user.role}</strong></span>
+              </div>
 
-            <p className="mt-3 text-xs sm:text-sm text-[#A8B3CF] max-w-3xl leading-relaxed">
-              Student engineer progressing through SECOND BELL Track B computing curriculum.
-              Currently holding <strong>Rank {rank.level} ({rank.title})</strong> with{' '}
-              <strong>{earnedXp.toLocaleString()} verified XP</strong> and{' '}
-              <strong>{verifiedLevels.length} fully verified curriculum levels</strong>.
-            </p>
+              <p className="mt-3 mb-0 text-xs sm:text-sm text-[#A8B3CF] max-w-3xl leading-relaxed">
+                Student engineer progressing through SECOND BELL Track B computing curriculum.
+                Currently holding <strong className="text-[#F8FAFC]">Rank {rank.level} ({rank.title})</strong> with{' '}
+                <strong className="tabular-nums text-[#FBBF24]">{earnedXp.toLocaleString()} verified XP</strong> and{' '}
+                <strong className="tabular-nums text-[#64F4C3]">{verifiedLevels.length} fully verified curriculum levels</strong>.
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden sm:flex flex-col items-end font-mono text-[11px] text-[#A8B3CF] shrink-0">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#64F4C3]">
+              <ShieldCheck className="h-4 w-4" />
+              LOCAL EVIDENCE VERIFIED
+            </span>
+            <span className="mt-1 tabular-nums">Track B · 48-Level Standard</span>
           </div>
         </div>
 
-        {/* 4 Core Summary Counters */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 pt-4 border-t border-[#A8B3CF]/15 font-mono text-center sm:text-left">
-          <div className="sb-surface p-3.5">
+        {/* 4 Core Summary Figures (Clean typographic metric bar) */}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 pt-5 border-t border-[#A8B3CF]/15 font-mono">
+          <div className="border-l-2 border-[#64F4C3]/60 pl-3.5">
             <div className="text-[11px] text-[#64F4C3] uppercase font-semibold">Verified XP</div>
             <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">{earnedXp.toLocaleString()}</div>
             <div className="text-[10px] text-[#A8B3CF]">Max 7,300 Track B</div>
           </div>
-          <div className="sb-surface p-3.5">
+          <div className="border-l-2 border-[#22D3EE]/60 pl-3.5">
             <div className="text-[11px] text-[#22D3EE] uppercase font-semibold">Quizzes Passed</div>
             <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">{passedQuizCount} / 48</div>
             <div className="text-[10px] text-[#A8B3CF]">Score 4/5+ on MCQs</div>
           </div>
-          <div className="sb-surface p-3.5">
-            <div className="text-[11px] text-[#8B5CF6] uppercase font-semibold">Arena Practiced</div>
+          <div className="border-l-2 border-[#8B5CF6]/60 pl-3.5">
+            <div className="text-[11px] text-[#C4B5FD] uppercase font-semibold">Arena Practiced</div>
             <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">{completedPracticeLevelIds.length}</div>
-            <div className="text-[10px] text-[#A8B3CF]">Self-checked exercises</div>
+            <div className="text-[10px] text-[#A8B3CF]">Verified coding levels</div>
           </div>
-          <div className="sb-surface p-3.5">
+          <div className="border-l-2 border-[#FBBF24]/60 pl-3.5">
             <div className="text-[11px] text-[#FBBF24] uppercase font-semibold">Bosses Cleared</div>
             <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">{defeatedBossLevelIds.length} / 48</div>
             <div className="text-[10px] text-[#A8B3CF]">Evaluated boss rubrics</div>
@@ -329,9 +337,21 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
             </table>
           </div>
         ) : (
-          <p className="text-xs text-[#A8B3CF] m-0">
-            No demonstrated skills recorded yet. Complete knowledge quests or coding arena tasks to record evidence.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#A8B3CF]/12 bg-[#060A14]/60 p-4">
+            <p className="m-0 text-xs text-[#A8B3CF]">
+              No demonstrated skills recorded yet. Run a diagnostic assessment or pass a quest to build verified evidence.
+            </p>
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Button variant="primary" size="sm" onClick={() => navigate('/assessment')}>
+                <Target className="h-3.5 w-3.5" />
+                <span>Skill Assessment</span>
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/worlds')}>
+                <Compass className="h-3.5 w-3.5" />
+                <span>Explore Worlds</span>
+              </Button>
+            </div>
+          </div>
         )}
       </section>
 
@@ -458,9 +478,15 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
             ))}
           </div>
         ) : (
-          <p className="text-xs text-[#A8B3CF] m-0">
-            No projects in workspace yet. Open Project Arena to create portfolio builds and capstones.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#A8B3CF]/12 bg-[#060A14]/60 p-4">
+            <p className="m-0 text-xs text-[#A8B3CF]">
+              No projects in workspace yet. Open Project Arena to build and document portfolio deliverables.
+            </p>
+            <Button variant="secondary" size="sm" className="print:hidden" onClick={() => navigate('/projects')}>
+              <FolderGit2 className="h-3.5 w-3.5 text-[#FBBF24]" />
+              <span>Open Project Arena</span>
+            </Button>
+          </div>
         )}
       </section>
 

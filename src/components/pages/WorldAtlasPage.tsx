@@ -39,25 +39,24 @@ export function WorldAtlasPage({ user }: { user: UserProfile }) {
   return (
     <div className="space-y-5 pb-8">
       {/* Header & Controls */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
         <div>
-          <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64F4C3]">
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
             Interactive Universe Map
           </span>
           <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
             Explore the Six Skill Worlds
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-[#A8B3CF]">
-            Pan and zoom across the floating realms, follow glowing prerequisite portals,
-            or switch to accessible list view. Active career path:{' '}
+          <p className="mt-1.5 mb-0 max-w-2xl text-sm text-[#A8B3CF]">
+            Pan across the floating realms, follow prerequisite portals, or switch to
+            accessible list view. Active career track:{' '}
             <strong className="text-[#F8FAFC]">{user.role}</strong>.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Map vs Accessible List View Switcher */}
           <div
-            className="flex items-center gap-1 rounded-xl border border-[#A8B3CF]/20 bg-[#10182B] p-1"
+            className="flex items-center gap-1 rounded-xl border border-[#A8B3CF]/20 bg-[#0B1222] p-1"
             role="group"
             aria-label="Map view mode"
           >
@@ -66,7 +65,7 @@ export function WorldAtlasPage({ user }: { user: UserProfile }) {
               onClick={() => setViewMode('map')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'map'
-                  ? 'bg-[#64F4C3] text-[#080D1A]'
+                  ? 'bg-[#64F4C3] text-[#060A14]'
                   : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
               }`}
             >
@@ -78,7 +77,7 @@ export function WorldAtlasPage({ user }: { user: UserProfile }) {
               onClick={() => setViewMode('list')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'list'
-                  ? 'bg-[#64F4C3] text-[#080D1A]'
+                  ? 'bg-[#64F4C3] text-[#060A14]'
                   : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
               }`}
             >
@@ -92,8 +91,8 @@ export function WorldAtlasPage({ user }: { user: UserProfile }) {
             onClick={() => setHighlightRouteOnly((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
               highlightRouteOnly
-                ? 'border-[#64F4C3] bg-[#17223B] text-[#64F4C3]'
-                : 'border-[#A8B3CF]/20 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
+                ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
+                : 'border-[#A8B3CF]/20 bg-[#0B1222] text-[#A8B3CF] hover:text-[#F8FAFC]'
             }`}
           >
             <Route className="h-3.5 w-3.5" />
@@ -113,10 +112,21 @@ export function WorldAtlasPage({ user }: { user: UserProfile }) {
         <div className="min-w-[210px] flex-1">
           <XpBar user={user} compact />
         </div>
-        <Button variant="ghost" size="sm" onClick={() => navigate('/roadmap')}>
-          <Route className="h-4 w-4 text-[#22D3EE]" />
-          <span>Full Career Roadmap</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/roadmap')}>
+            <Route className="h-4 w-4 text-[#22D3EE]" />
+            <span>Career Roadmap</span>
+          </Button>
+          {selectedSnapshot?.recommendedQuestId && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => navigate(`/quest/${selectedSnapshot.recommendedQuestId}`)}
+            >
+              <span>Continue: {selectedSnapshot.recommendedQuestId}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {viewMode === 'map' ? (

@@ -14,13 +14,15 @@ import {
   isLevelCompleted,
   levelsById,
 } from '../../data/loadCurriculum';
-import type { Level, UserProfile } from '../../types/curriculum';
+import type { Level, LevelTabId, UserProfile } from '../../types/curriculum';
+import { getQuestStageTarget } from '../../utils/guidedJourney';
 import { Button } from '../ui/Button';
 
 interface OverviewTabProps {
   level: Level;
   user: UserProfile;
   onStartLearning: () => void;
+  onContinueStage?: (tab: LevelTabId) => void;
   onSelectLevel: (id: string) => void;
 }
 
@@ -28,6 +30,7 @@ export function OverviewTab({
   level,
   user,
   onStartLearning,
+  onContinueStage,
   onSelectLevel,
 }: OverviewTabProps) {
   const missing = getMissingPrerequisites(level.id, user);
@@ -35,6 +38,7 @@ export function OverviewTab({
   const quizOk = hasPassedQuiz(level.id, user);
   const practiceOk = hasCompletedPractice(level.id, user);
   const bossOk = Boolean(user.bossCleared[level.id]);
+  const stageTarget = getQuestStageTarget(level.id, user);
 
   return (
     <div className="space-y-6">
@@ -46,7 +50,7 @@ export function OverviewTab({
               <span className="text-[#A8B3CF]" aria-hidden="true">·</span>
               <span className="text-[#A8B3CF]">{level.difficulty}</span>
               <span className="text-[#A8B3CF]" aria-hidden="true">·</span>
-              <span className="font-bold text-[#FBBF24]">{level.xp} XP</span>
+              <span className="font-bold tabular-nums text-[#FBBF24]">{level.xp} XP</span>
               {level.language && (
                 <>
                   <span className="text-[#A8B3CF]" aria-hidden="true">·</span>
@@ -68,11 +72,30 @@ export function OverviewTab({
             </p>
           </div>
 
-          <Button variant="primary" size="lg" onClick={onStartLearning}>
-            <BookOpen className="h-4 w-4" />
-            <span>Start Learning</span>
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onContinueStage && stageTarget.tab && stageTarget.tab !== 'learn' ? (
+              <>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => onContinueStage(stageTarget.tab!)}
+                >
+                  <span>{stageTarget.label}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+                <Button variant="secondary" size="lg" onClick={onStartLearning}>
+                  <BookOpen className="h-4 w-4" />
+                  <span>Review Notes</span>
+                </Button>
+              </>
+            ) : (
+              <Button variant="primary" size="lg" onClick={onStartLearning}>
+                <BookOpen className="h-4 w-4" />
+                <span>Start Learning</span>
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Key Metadata Grid */}

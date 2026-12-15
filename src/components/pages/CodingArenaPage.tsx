@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
   BookOpen,
   Bot,
   CheckCircle2,
   Circle,
+  Clock,
   Code2,
   Eye,
   Lightbulb,
@@ -16,6 +18,7 @@ import {
   Send,
   Swords,
   Terminal,
+  XCircle,
 } from 'lucide-react';
 import { levels, levelsById } from '../../data/loadCurriculum';
 import type { PracticalSubmission, UserProfile } from '../../types/curriculum';
@@ -282,16 +285,16 @@ export function CodingArenaPage({
       }
     >
       {/* Top Arena Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
         <div>
-          <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
-            Coding Arena · {level.id} · {level.world}
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
+            Developer Workspace · {level.id} · {level.world}
           </span>
           <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
             {level.title}
           </h1>
           <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
-            Complete at least 2 of 3 applied exercises ({level.language ?? 'Practice'})
+            Verify at least 2 of 3 applied exercises ({level.language ?? 'Practice'})
             before challenging <strong className="text-[#F8FAFC]">{level.boss.name}</strong>.
           </p>
         </div>
@@ -346,12 +349,23 @@ export function CodingArenaPage({
 
       {/* Exercise Selector Strip */}
       <div className="sb-card mt-4 p-4 sm:p-5">
-        <ProgressIndicator
-          value={completedIndices.length}
-          max={level.practice.length}
-          label="Practical exercises verified (2/3 required for level XP)"
-          tone="cyan"
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <ProgressIndicator
+              value={completedIndices.length}
+              max={level.practice.length}
+              label="Practical exercises verified (2/3 required for level XP)"
+              tone="cyan"
+            />
+          </div>
+          {completedIndices.length >= 2 && (
+            <Button variant="primary" size="sm" onClick={() => navigate(`/boss/${level.id}`)}>
+              <Swords className="h-3.5 w-3.5" />
+              <span>Ready · Challenge Boss</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
 
         <div className="mt-3.5 flex flex-wrap gap-2">
           {level.practice.map((ex, idx) => {
@@ -364,8 +378,8 @@ export function CodingArenaPage({
                 onClick={() => handleSelectExercise(idx)}
                 className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-[#22D3EE] bg-[#17223B] text-[#F8FAFC]'
-                    : 'border-[#A8B3CF]/20 bg-[#080D1A]/60 text-[#A8B3CF] hover:text-[#F8FAFC]'
+                    ? 'border-[#22D3EE] bg-[#152038] text-[#F8FAFC]'
+                    : 'border-[#A8B3CF]/18 bg-[#060A14]/65 text-[#A8B3CF] hover:text-[#F8FAFC]'
                 }`}
               >
                 {done ? (
@@ -783,11 +797,20 @@ export function CodingArenaPage({
                       </div>
                     </div>
                     <span
-                      className={`inline-flex justify-self-start rounded-lg border px-2.5 py-1 font-semibold sm:justify-self-end ${
+                      className={`inline-flex items-center gap-1.5 justify-self-start rounded-lg border px-2.5 py-1 font-semibold sm:justify-self-end ${
                         STATUS_BADGE_CLASSES[status]
                       }`}
                     >
-                      {res ? status : executable ? 'Ready' : 'Manual Review'}
+                      {status === 'Passed' ? (
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                      ) : status === 'Pending Review' || status === 'Time Limit Exceeded' ? (
+                        <Clock className="h-3 w-3 shrink-0" />
+                      ) : status === 'Unavailable' ? (
+                        <AlertCircle className="h-3 w-3 shrink-0" />
+                      ) : (
+                        <XCircle className="h-3 w-3 shrink-0" />
+                      )}
+                      <span>{res ? status : executable ? 'Ready' : 'Manual Review'}</span>
                     </span>
                     {res?.error && (
                       <div className="sm:col-span-5 rounded-lg border border-[#FB7185]/30 bg-[#FB7185]/10 px-3 py-2 text-[#FDA4AF]">
