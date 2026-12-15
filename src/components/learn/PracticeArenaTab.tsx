@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   Play,
   Send,
 } from 'lucide-react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import type { Level, PracticalSubmission, UserProfile } from '../../types/curriculum';
 import {
   classifyLevelRuntime,
@@ -19,8 +20,10 @@ import {
   isExecutableTestCase,
   type ExecutionBatchResult,
 } from '../../utils/isolatedRunner';
+import { classifyLevelTaskType } from '../../utils/taskClassification';
 import { CodeEditorPane } from '../arena/CodeEditorPane';
 import { NonCodingTaskPanel } from '../arena/NonCodingTaskPanel';
+import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { CodeBlock } from './CodeBlock';
 import { Button } from '../ui/Button';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
@@ -60,18 +63,6 @@ const CLOCKKEEPER_PUZZLES = [
   },
 ];
 
-function inferExerciseFormat(language = ''): string {
-  const l = language.toLowerCase();
-  if (l.includes('sql')) return 'SQL query';
-  if (l.includes('design') || l.includes('architecture') || l.includes('writing')) {
-    return 'Design / Written task';
-  }
-  if (l.includes('evidence') || l.includes('project')) return 'Practical project evidence';
-  if (l.includes('interview') || l.includes('review')) return 'Scenario-based challenge';
-  if (l.includes('trace') || l.includes('scheduling')) return 'Numerical trace';
-  return 'Coding problem';
-}
-
 export function PracticeArenaTab({
   level,
   user,
@@ -83,6 +74,7 @@ export function PracticeArenaTab({
 }: PracticeArenaTabProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { saveArenaDraft, incrementArenaFailure } = useLearningJourney();
   const runtimeInfo = useMemo(() => classifyLevelRuntime(level), [level]);
 
   const [activeIdx, setActiveIdx] = useState(0);
@@ -92,6 +84,7 @@ export function PracticeArenaTab({
   const [showHint, setShowHint] = useState<Record<number, boolean>>({});
   const [confirmSolution, setConfirmSolution] = useState<Record<number, boolean>>({});
   const [showSolution, setShowSolution] = useState<Record<number, boolean>>({});
+  const draftTimeoutRef = useRef<number | null>(null);
 
   const [demoInputs, setDemoInputs] = useState<string[]>(() =>
     CLOCKKEEPER_PUZZLES.map(() => '')
@@ -111,21 +104,51 @@ export function PracticeArenaTab({
     setShowSolution({});
   }, [level.id]);
 
+  useEffect(() => {
+    return () => {
+      if (draftTimeoutRef.current) window.clearTimeout(draftTimeoutRef.current);
+    };
+  }, []);
+
   const completedIndices = user.practiceDone[level.id] ?? [];
   const activeExercise = level.practice[activeIdx] ?? level.practice[0];
   const respKey = `${level.id}-${activeIdx}`;
   const savedSub = user.arenaSubmissions[respKey];
+  const savedDraft = user.arenaDrafts?.[respKey];
   const currentResponse =
-    responses[respKey] ?? savedSub?.code ?? level.starter ?? '';
+    responses[respKey] ?? savedDraft?.code ?? savedSub?.code ?? level.starter ?? '';
+  const failureCount = savedDraft?.failureCount ?? 0;
+  const lastError = savedDraft?.lastError;
   const hasGenuineAttempt = currentResponse.trim().length >= 8;
   const isVerified = completedIndices.includes(activeIdx);
-  const formatLabel = inferExerciseFormat(level.language);
+  const taskMeta = useMemo(
+    () => classifyLevelTaskType(level, activeExercise?.task),
+    [level, activeExercise?.task]
+  );
+  const nextPendingIdx = level.practice.findIndex(
+    (_, idx) => idx !== activeIdx && !completedIndices.includes(idx)
+  );
 
   const executableCount = (activeExercise?.tests ?? []).filter((t) =>
     isExecutableTestCase(t, runtimeInfo.runtimeKind, level.id)
   ).length;
   const hasAutomatedTests =
     runtimeInfo.canExecuteInBrowser && executableCount > 0;
+
+  const handleCodeChange = (val: string) => {
+    setResponses((prev) => ({ ...prev, [respKey]: val }));
+    if (draftTimeoutRef.current) window.clearTimeout(draftTimeoutRef.current);
+    draftTimeoutRef.current = window.setTimeout(() => {
+      saveArenaDraft(respKey, {
+        key: respKey,
+        code: val,
+        language: level.language ?? taskMeta.label,
+        updatedAt: new Date().toISOString(),
+        failureCount: savedDraft?.failureCount ?? 0,
+        lastError: savedDraft?.lastError,
+      });
+    }, 450);
+  };
 
   const handleRunOrSubmit = async (runTests: boolean) => {
     if (currentResponse.trim().length < 4) {
@@ -151,7 +174,7 @@ export function PracticeArenaTab({
     if (runTests) {
       onSaveSubmission(respKey, {
         code: currentResponse,
-        language: level.language ?? formatLabel,
+        language: level.language ?? taskMeta.label,
         status:
           result.overallStatus === 'Unavailable'
             ? 'Pending Review'
@@ -160,6 +183,7 @@ export function PracticeArenaTab({
       });
 
       if (result.overallStatus === 'Passed' && result.tests.length > 0) {
+        saveArenaDraft(respKey, null);
         onMarkPracticePassed(level.id, activeIdx);
         showToast(
           `Practice 0${activeIdx + 1} Verified`,
@@ -173,9 +197,23 @@ export function PracticeArenaTab({
           'info'
         );
       } else if (result.overallStatus !== 'Unavailable') {
+        const failedCase = result.tests.find((t) => t.status !== 'Passed');
+        const errMsg =
+          result.stderr ||
+          failedCase?.error ||
+          (failedCase ? `Expected ${failedCase.expected}, got ${failedCase.actual || '(empty)'}` : result.overallStatus);
+        incrementArenaFailure(
+          respKey,
+          errMsg,
+          currentResponse,
+          level.language ?? taskMeta.label
+        );
+        if (failureCount + 1 >= 2) {
+          setShowHint((prev) => ({ ...prev, [activeIdx]: true }));
+        }
         showToast(
           `Check ${result.overallStatus}`,
-          'Review Expected vs Actual output below and revise.',
+          'Your draft is preserved — review Expected vs Actual output and hint below.',
           'warning'
         );
       }
@@ -206,6 +244,14 @@ export function PracticeArenaTab({
     }
   };
 
+  const hasPracticeFailure =
+    !isVerified &&
+    ((execResult &&
+      execResult.overallStatus !== 'Passed' &&
+      execResult.overallStatus !== 'Pending Review' &&
+      execResult.overallStatus !== 'Unavailable') ||
+      failureCount > 0);
+
   return (
     <div className="space-y-6">
       <div className="sb-card space-y-4 p-5">
@@ -219,9 +265,22 @@ export function PracticeArenaTab({
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {isVerified && nextPendingIdx !== -1 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setActiveIdx(nextPendingIdx);
+                  setExecResult(null);
+                }}
+              >
+                <span>Continue to Exercise 0{nextPendingIdx + 1}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
             {completedIndices.length >= 2 && (
               <Button variant="primary" size="sm" onClick={onProceedToBoss}>
-                <span>Ready · Challenge Boss</span>
+                <span>Challenge the Boss</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             )}
@@ -268,6 +327,15 @@ export function PracticeArenaTab({
         </div>
       </div>
 
+      {hasPracticeFailure && (
+        <ContextualNovaTip
+          context="practice_fail"
+          levelId={level.id}
+          failureCount={Math.max(1, failureCount)}
+          errorSummary={lastError || execResult?.stderr}
+        />
+      )}
+
       {activeExercise && (
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Prompt, Input/Expected Output, Hint & Gated Solution */}
@@ -278,7 +346,7 @@ export function PracticeArenaTab({
                   Exercise 0{activeIdx + 1}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{formatLabel}</span>
+                <span className="text-[#22D3EE]">{taskMeta.label}</span>
                 <span aria-hidden="true">·</span>
                 <span>{level.difficulty}</span>
               </div>
@@ -432,6 +500,7 @@ export function PracticeArenaTab({
                 onSaveSubmission={(sub, verifyNow) => {
                   onSaveSubmission(respKey, sub);
                   if (verifyNow) {
+                    saveArenaDraft(respKey, null);
                     onMarkPracticePassed(level.id, activeIdx);
                     showToast('Practice Verified', `${activeExercise.name} saved.`, 'success');
                   } else {
@@ -458,9 +527,7 @@ export function PracticeArenaTab({
 
                   <CodeEditorPane
                     value={currentResponse}
-                    onChange={(val) =>
-                      setResponses((prev) => ({ ...prev, [respKey]: val }))
-                    }
+                    onChange={handleCodeChange}
                     language={runtimeInfo.defaultEditorLanguage}
                     minHeight="250px"
                     ariaLabel={`Practice editor for ${activeExercise.name}`}

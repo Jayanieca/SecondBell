@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   Clock,
   Flag,
@@ -10,7 +11,9 @@ import {
   Shuffle,
   XCircle,
 } from 'lucide-react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import type { Level, UserProfile } from '../../types/curriculum';
+import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/ToastProvider';
 
@@ -19,6 +22,7 @@ interface KnowledgeQuestTabProps {
   user: UserProfile;
   onRecordScore: (levelId: string, score: number, total: number) => void;
   onProceedToPractice: () => void;
+  onReviewWeakTopics?: (topics: string[]) => void;
 }
 
 const TIMER_SECONDS = 15 * 60;
@@ -28,24 +32,45 @@ export function KnowledgeQuestTab({
   user,
   onRecordScore,
   onProceedToPractice,
+  onReviewWeakTopics,
 }: KnowledgeQuestTabProps) {
   const { showToast } = useToast();
+  const { saveQuizDraft, clearQuizDraft } = useLearningJourney();
   const totalQuestions = level.quiz.length;
 
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
-  const [flagged, setFlagged] = useState<Record<number, boolean>>({});
+  const savedDraft = user.quizDrafts?.[level.id];
+
+  const [currentIdx, setCurrentIdx] = useState(savedDraft?.currentIdx ?? 0);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>(
+    savedDraft?.selectedAnswers ?? {}
+  );
+  const [flagged, setFlagged] = useState<Record<number, boolean>>(
+    savedDraft?.flagged ?? {}
+  );
   const [submitted, setSubmitted] = useState(false);
-  const [shuffleOptions, setShuffleOptions] = useState(false);
-  const [timedMode, setTimedMode] = useState<boolean>(user.preferences.defaultTimedQuiz);
-  const [secondsLeft, setSecondsLeft] = useState<number>(TIMER_SECONDS);
+  const [shuffleOptions, setShuffleOptions] = useState(
+    savedDraft?.shuffleOptions ?? false
+  );
+  const [timedMode, setTimedMode] = useState<boolean>(
+    savedDraft?.timedMode ?? user.preferences.defaultTimedQuiz
+  );
+  const [secondsLeft, setSecondsLeft] = useState<number>(
+    savedDraft?.secondsLeft ?? TIMER_SECONDS
+  );
 
   useEffect(() => {
-    setCurrentIdx(0);
-    setSelectedAnswers({});
-    setFlagged({});
+    const nextDraft = user.quizDrafts?.[level.id];
+    setCurrentIdx(
+      Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextDraft?.currentIdx ?? 0))
+    );
+    setSelectedAnswers(nextDraft?.selectedAnswers ?? {});
+    setFlagged(nextDraft?.flagged ?? {});
     setSubmitted(false);
-    setSecondsLeft(TIMER_SECONDS);
+    setShuffleOptions(nextDraft?.shuffleOptions ?? false);
+    setTimedMode(nextDraft?.timedMode ?? user.preferences.defaultTimedQuiz);
+    setSecondsLeft(nextDraft?.secondsLeft ?? TIMER_SECONDS);
+    // Restore only when changing levels
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level.id]);
 
   useEffect(() => {
@@ -55,6 +80,39 @@ export function KnowledgeQuestTab({
     }, 1000);
     return () => window.clearInterval(id);
   }, [timedMode, submitted, secondsLeft]);
+
+  // Persist active quiz draft smoothly across refreshes and navigation
+  useEffect(() => {
+    if (submitted) return;
+    const hasProgress =
+      Object.keys(selectedAnswers).length > 0 ||
+      Object.values(flagged).some(Boolean) ||
+      currentIdx > 0;
+    if (!hasProgress) return;
+    const timer = window.setTimeout(() => {
+      saveQuizDraft(level.id, {
+        levelId: level.id,
+        currentIdx,
+        selectedAnswers,
+        flagged,
+        shuffleOptions,
+        timedMode,
+        secondsLeft,
+        updatedAt: new Date().toISOString(),
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    currentIdx,
+    flagged,
+    level.id,
+    saveQuizDraft,
+    secondsLeft,
+    selectedAnswers,
+    shuffleOptions,
+    submitted,
+    timedMode,
+  ]);
 
   // Deterministic per-question option ordering when shuffleOptions is enabled,
   // preserving original option index so answerIndex comparison is always exact.
@@ -86,19 +144,23 @@ export function KnowledgeQuestTab({
       if (selectedAnswers[idx] === q.answerIndex) score += 1;
     });
 
+    clearQuizDraft(level.id);
     onRecordScore(level.id, score, totalQuestions);
     setSubmitted(true);
 
     showToast(
-      score >= 4 ? `Knowledge Quest Passed (${score}/${totalQuestions})` : `Score: ${score}/${totalQuestions}`,
       score >= 4
-        ? 'Proceed to the Practice Arena to complete 2/3 applied exercises.'
-        : 'Review the explanations below and retry anytime.',
+        ? `Knowledge Quest Passed (${score}/${totalQuestions})`
+        : `Score: ${score}/${totalQuestions}`,
+      score >= 4
+        ? 'Practice Arena unlocked! Complete 2/3 applied exercises next.'
+        : 'Review missed concepts below or jump straight to targeted Study Notes.',
       score >= 4 ? 'success' : 'warning'
     );
   };
 
   const handleRetry = () => {
+    clearQuizDraft(level.id);
     setSelectedAnswers({});
     setFlagged({});
     setSubmitted(false);
@@ -121,6 +183,18 @@ export function KnowledgeQuestTab({
     });
     const pct = Math.round((score / Math.max(1, totalQuestions)) * 100);
     const passed = score >= 4;
+
+    const topicList = (level.topics ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const missedTopics = Array.from(
+      new Set(
+        results
+          .filter((r) => !r.hit)
+          .map((r) => topicList[r.idx] || r.q.question.slice(0, 48).replace(/\?$/, ''))
+      )
+    );
 
     return (
       <motion.div
@@ -149,25 +223,55 @@ export function KnowledgeQuestTab({
             </div>
 
             <div className="flex flex-wrap gap-2.5">
-              <Button variant="secondary" onClick={handleRetry}>
+              {!passed && onReviewWeakTopics && (
+                <Button
+                  variant="secondary"
+                  onClick={() => onReviewWeakTopics(missedTopics)}
+                >
+                  <BookOpen className="h-4 w-4 text-[#FBBF24]" />
+                  <span>Review Weak Topics</span>
+                </Button>
+              )}
+              <Button variant={passed ? 'secondary' : 'primary'} onClick={handleRetry}>
                 <RotateCcw className="h-4 w-4" />
-                Retry Quiz
+                <span>{passed ? 'Retry Quiz' : 'Retry Knowledge Quest'}</span>
               </Button>
               {passed && (
                 <Button variant="primary" onClick={onProceedToPractice}>
-                  <span>Open Practice Arena</span>
+                  <span>Enter Practice Arena</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               )}
             </div>
           </div>
 
-          {level.topics && (
+          {!passed && missedTopics.length > 0 && (
+            <div className="mt-4 rounded-xl border border-[#FBBF24]/30 bg-[#080D1A]/80 p-3.5 text-xs text-[#FDE68A]">
+              <strong className="font-mono uppercase text-[#FBBF24]">
+                Missed Topics to Revise:
+              </strong>{' '}
+              {missedTopics.join(' · ')}
+            </div>
+          )}
+
+          {passed && level.topics && (
             <div className="mt-4 rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A]/70 p-3.5 text-xs text-[#A8B3CF]">
-              <strong className="text-[#F8FAFC]">Topics to revise:</strong> {level.topics}
+              <strong className="text-[#F8FAFC]">Topics verified:</strong> {level.topics}
             </div>
           )}
         </div>
+
+        {!passed && (
+          <ContextualNovaTip
+            context="quiz_fail"
+            levelId={level.id}
+            weakTopics={missedTopics}
+            onActionClick={
+              onReviewWeakTopics ? () => onReviewWeakTopics(missedTopics) : undefined
+            }
+            actionLabelOverride="Review Weak Topics"
+          />
+        )}
 
         <div className="space-y-3">
           {results.map(({ idx, q, chosen, hit }) => (
@@ -272,6 +376,12 @@ export function KnowledgeQuestTab({
           </Button>
         </div>
       </div>
+
+      {timedMode && secondsLeft === 0 && (
+        <div className="rounded-xl border border-[#FBBF24]/35 bg-[#FBBF24]/10 px-4 py-2.5 text-xs text-[#FDE68A]">
+          Time elapsed — submit when ready, no penalty.
+        </div>
+      )}
 
       {/* Question Number Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3">

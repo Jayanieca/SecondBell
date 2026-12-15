@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight, ChevronDown, Compass } from 'lucide-react';
 import { getEarnedXp } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
-import { getGuidedJourneyAction } from '../../utils/guidedJourney';
+import { resolveNextAction } from '../../utils/journeyEngine';
 import { useSoundEngine } from '../../utils/soundEngine';
 import {
   AchievePassportIllustration,
@@ -14,6 +14,7 @@ import {
   ExploreWorldIllustration,
 } from '../artwork/PortalIllustrations';
 import { CinematicBackground } from '../environment/CinematicBackground';
+import { PlayerAvatar } from '../rpg/PlayerAvatar';
 
 interface LandingPageProps {
   user: UserProfile;
@@ -76,6 +77,7 @@ const PORTALS: PortalDefinition[] = [
 
 export function LandingPage({ user }: LandingPageProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const pageRef = useRef<HTMLDivElement | null>(null);
   const { playClick, playHover, playPortal } = useSoundEngine();
 
@@ -86,10 +88,10 @@ export function LandingPage({ user }: LandingPageProps) {
     Object.keys(user.scores ?? {}).length > 0 ||
     (user.diagnosticHistory?.length ?? 0) > 0;
 
-  const guided = getGuidedJourneyAction(user);
+  const nextAction = resolveNextAction(user);
 
   const [isReturning] = useState<boolean>(() => {
-    if (hasSavedProgress) return true;
+    if (hasSavedProgress || user.onboardingState?.started) return true;
     try {
       return typeof window !== 'undefined' && window.sessionStorage.getItem('secondbell.hero_seen') === '1';
     } catch {
@@ -100,10 +102,16 @@ export function LandingPage({ user }: LandingPageProps) {
   useEffect(() => {
     try {
       window.sessionStorage.setItem('secondbell.hero_seen', '1');
+      const explicitHome = Boolean((location.state as { explicitHome?: boolean } | null)?.explicitHome);
+      const alreadyAutoRouted = window.sessionStorage.getItem('secondbell.auto_routed') === '1';
+      if (user.created && !explicitHome && !alreadyAutoRouted) {
+        window.sessionStorage.setItem('secondbell.auto_routed', '1');
+        navigate('/dashboard', { replace: true });
+      }
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [user.created, location.state, navigate]);
 
   const { scrollYProgress } = useScroll({
     target: pageRef,
@@ -115,8 +123,12 @@ export function LandingPage({ user }: LandingPageProps) {
   const heroCopyOpacity = useTransform(scrollYProgress, [0, 0.24], [1, 0.18]);
   const scrollCueOpacity = useTransform(scrollYProgress, [0, 0.08], [0.85, 0]);
 
-  const primaryLabel = hasSavedProgress ? 'Continue Adventure' : 'Start Adventure';
-  const primaryDestination = hasSavedProgress ? guided.to : '/character';
+  const primaryLabel = hasSavedProgress
+    ? 'Continue Adventure'
+    : user.onboardingState?.started
+    ? 'Resume Character Setup'
+    : 'Start Adventure';
+  const primaryDestination = hasSavedProgress ? nextAction.to : '/character';
 
   // Staged cinematic entrance timings (0-1700ms on initial arrival, crisp for returning)
   const wordmarkDelay = isReturning ? 0.12 : 0.72;
@@ -241,6 +253,32 @@ export function LandingPage({ user }: LandingPageProps) {
                 <span>Explore Worlds</span>
               </button>
             </motion.div>
+
+            {user.created && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: ctaDelay + 0.08, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-6 flex items-center gap-3 text-xs text-[#C6D1E6]"
+              >
+                <PlayerAvatar user={user} size="sm" variant="portrait" />
+                <div className="min-w-0">
+                  <span className="text-[#A8B3CF]">Explorer: </span>
+                  <strong className="text-[#F8FAFC]">{user.name}</strong>
+                  <span className="mx-2 text-[#A8B3CF]/40" aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      navigate('/character');
+                    }}
+                    className="font-semibold text-[#64F4C3] underline-offset-4 hover:underline"
+                  >
+                    Customize Character
+                  </button>
+                </div>
+              </motion.div>
+            )}
           </motion.div>
 
           {/* Right 55% — Intentionally open atmospheric space framing Citadel, Floating Island & Explorer */}

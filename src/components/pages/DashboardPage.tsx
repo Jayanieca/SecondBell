@@ -12,6 +12,7 @@ import {
   Route,
   Swords,
 } from 'lucide-react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import {
   getEarnedXp,
   getNextEligibleQuest,
@@ -25,7 +26,7 @@ import {
   levelsById,
 } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
-import { getGuidedJourneyAction } from '../../utils/guidedJourney';
+import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
 import { Button } from '../ui/Button';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
@@ -36,13 +37,13 @@ interface DashboardPageProps {
 
 export function DashboardPage({ user }: DashboardPageProps) {
   const navigate = useNavigate();
+  const { nextAction } = useLearningJourney();
 
   // Active Level / Last Visited
   const lastId = Object.hasOwn(levelsById, user.last) ? user.last : 'P1';
   const lastLevel = levelsById[lastId] ?? levels[0];
   const nextEligibleId = getNextEligibleQuest(user);
   const nextLevel = levelsById[nextEligibleId] ?? levels[0];
-  const guided = getGuidedJourneyAction(user);
 
   const earnedXp = getEarnedXp(user);
   const rank = getPlayerRank(earnedXp);
@@ -74,7 +75,14 @@ export function DashboardPage({ user }: DashboardPageProps) {
     const set = new Set<string>();
     for (const lvl of levels) {
       if (hasPassedQuiz(lvl.id, user) || hasCompletedPractice(lvl.id, user)) {
-        for (const t of lvl.topics ?? []) set.add(t);
+        const topicsList =
+          typeof lvl.topics === 'string'
+            ? lvl.topics
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : [];
+        for (const t of topicsList) set.add(t);
       }
     }
     return set.size;
@@ -205,15 +213,7 @@ export function DashboardPage({ user }: DashboardPageProps) {
           </div>
 
           <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() => navigate(guided.to)}
-            >
-              <BookOpen className="h-4 w-4" />
-              <span>{guided.ctaLabel}</span>
-              <ArrowRight className="h-4 w-4" />
-            </Button>
+            <ContinueAdventureButton user={user} size="lg" />
             <Button
               variant="secondary"
               size="lg"
@@ -222,6 +222,24 @@ export function DashboardPage({ user }: DashboardPageProps) {
               {user.created ? 'Character Studio' : 'Create Explorer'}
             </Button>
           </div>
+        </div>
+
+        {/* Dynamic Where You Left Off Strip */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#22D3EE]/22 bg-[#070D1B]/80 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#22D3EE]">
+              {nextAction.stageLabel}
+            </span>
+            <span className="text-[#A8B3CF]">{nextAction.subtitle}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(nextAction.to)}
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold text-[#64F4C3] hover:text-[#22D3EE]"
+          >
+            <span>{nextAction.shortLabel}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
 
         {/* XP Progress Bar towards next rank */}

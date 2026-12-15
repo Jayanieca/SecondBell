@@ -25,7 +25,10 @@ import { SkillAssessmentPage } from './components/pages/SkillAssessmentPage';
 import { SkillGapAnalysisPage } from './components/pages/SkillGapAnalysisPage';
 import { WorldAtlasPage } from './components/pages/WorldAtlasPage';
 import { WorldDetailPage } from './components/pages/WorldDetailPage';
+import { ReviewerWorkspacePage } from './components/pages/ReviewerWorkspacePage';
 import { ToastProvider } from './components/ui/ToastProvider';
+import { LearningJourneyProvider } from './context/LearningJourneyContext';
+import { NovaProvider } from './context/NovaConversationContext';
 import { curriculumErrors } from './data/loadCurriculum';
 import { useUserProfile } from './hooks/useUserProfile';
 
@@ -75,6 +78,18 @@ function AppRoutes() {
     updateLevelHourEstimate,
     resetLevelHourEstimates,
     toggleFavouriteAchievement,
+    updateMapState,
+    updateOnboardingState,
+    saveQuizDraft,
+    clearQuizDraft,
+    saveArenaDraft,
+    incrementArenaFailure,
+    setLearningSectionProgress,
+    dismissNovaTip,
+    setInterfaceModeOverride,
+    cloudSyncStatus,
+    lastSyncedAt,
+    logout,
   } = useUserProfile();
 
   if (curriculumErrors.length > 0) {
@@ -100,18 +115,36 @@ function AppRoutes() {
   }
 
   return (
-    <AppLayout user={user} memoryOnly={memoryOnly}>
-      <ScrollToTop />
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <LandingPage
-              user={user}
-              onUpdateUser={updateUser}
-            />
-          }
-        />
+    <LearningJourneyProvider
+      user={user}
+      updateOnboardingState={updateOnboardingState}
+      saveQuizDraft={saveQuizDraft}
+      clearQuizDraft={clearQuizDraft}
+      saveArenaDraft={saveArenaDraft}
+      incrementArenaFailure={incrementArenaFailure}
+      setLearningSectionProgress={setLearningSectionProgress}
+      dismissNovaTip={dismissNovaTip}
+      setInterfaceModeOverride={setInterfaceModeOverride}
+    >
+      <NovaProvider user={user}>
+        <AppLayout
+          user={user}
+          memoryOnly={memoryOnly}
+          cloudSyncStatus={cloudSyncStatus}
+          lastSyncedAt={lastSyncedAt}
+          onLogout={logout}
+        >
+          <ScrollToTop />
+          <Routes>
+          <Route
+            path="/"
+            element={
+              <LandingPage
+                user={user}
+                onUpdateUser={updateUser}
+              />
+            }
+          />
         <Route path="/about" element={<AboutPage />} />
         <Route
           path="/character"
@@ -120,8 +153,26 @@ function AppRoutes() {
           }
         />
         <Route path="/dashboard" element={<DashboardPage user={user} />} />
-        <Route path="/worlds" element={<WorldAtlasPage user={user} />} />
-        <Route path="/worlds/:worldIndex" element={<WorldDetailPage user={user} />} />
+        <Route
+          path="/worlds"
+          element={
+            <WorldAtlasPage
+              user={user}
+              onUpdateMapState={updateMapState}
+              onUpdateUser={updateUser}
+            />
+          }
+        />
+        <Route
+          path="/worlds/:worldIndex"
+          element={
+            <WorldDetailPage
+              user={user}
+              onUpdateMapState={updateMapState}
+              onSetLastSection={setLastSection}
+            />
+          }
+        />
         <Route
           path="/quest/:levelId"
           element={
@@ -259,9 +310,15 @@ function AppRoutes() {
             />
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AppLayout>
+        <Route
+          path="/reviewer"
+          element={<ReviewerWorkspacePage user={user} />}
+        />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AppLayout>
+      </NovaProvider>
+    </LearningJourneyProvider>
   );
 }
 

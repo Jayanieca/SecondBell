@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Student profile, score ledger, and quest progress",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "maxLength": 60 },
+        "scores": { "type": "object" },
+        "practiceDone": { "type": "object" },
+        "bossCleared": { "type": "object" },
+        "unlockedAchievements": { "type": "array" },
+        "customisation": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    },
+    "MentorConversation": {
+      "title": "Mentor Conversation",
+      "description": "Stored chat thread with AI mentor NOVA",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "levelId": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "messageCount": { "type": "number" }
+      },
+      "required": ["id", "title"]
+    },
+    "MentorMessage": {
+      "title": "Mentor Message",
+      "description": "Individual message within a conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "sender": { "type": "string", "enum": ["nova", "user"] },
+        "text": { "type": "string", "maxLength": 10000 },
+        "timestamp": { "type": "string" },
+        "model": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "conversationId", "sender", "text"]
+    },
+    "ProjectSubmission": {
+      "title": "Project Submission",
+      "description": "Student practical and project submissions for review",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 100 },
+        "repoUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "maxLength": 50 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "testingEvidence": { "type": "string", "maxLength": 5000 }
+      },
+      "required": ["id", "projectId", "studentUid", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Authenticated student user profile and learning progress"
+    },
+    "/users/{userId}/mentorConversations/{conversationId}": {
+      "schema": "MentorConversation",
+      "description": "User-owned mentor conversation threads"
+    },
+    "/users/{userId}/mentorConversations/{conversationId}/messages/{messageId}": {
+      "schema": "MentorMessage",
+      "description": "Messages within a mentor conversation"
+    },
+    "/submissions/{submissionId}": {
+      "schema": "ProjectSubmission",
+      "description": "Student project and practical submissions reviewed by authorized evaluators"
+    }
+  }
+}

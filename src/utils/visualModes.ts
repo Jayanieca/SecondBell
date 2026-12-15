@@ -6,9 +6,12 @@ export type VisualModeId =
   | 'character-studio'
   | 'adventure'
   | 'focus'
+  | 'assessment'
   | 'developer'
   | 'challenge'
+  | 'celebration'
   | 'dashboard'
+  | 'workspace'
   | 'portfolio';
 
 export interface VisualModeMeta {
@@ -58,6 +61,15 @@ const MODE_CONFIGS: Record<VisualModeId, VisualModeMeta> = {
     surfaceBg: '#0D1422',
     ambientOpacity: 0.35,
   },
+  assessment: {
+    id: 'assessment',
+    label: 'Assessment Mode',
+    accent: '#22D3EE',
+    secondaryAccent: '#38BDF8',
+    canvasBg: '#060A15',
+    surfaceBg: '#0C1322',
+    ambientOpacity: 0.24,
+  },
   developer: {
     id: 'developer',
     label: 'Developer Workspace',
@@ -76,6 +88,15 @@ const MODE_CONFIGS: Record<VisualModeId, VisualModeMeta> = {
     surfaceBg: '#121526',
     ambientOpacity: 0.85,
   },
+  celebration: {
+    id: 'celebration',
+    label: 'Reward Mode',
+    accent: '#64F4C3',
+    secondaryAccent: '#FBBF24',
+    canvasBg: '#060D1A',
+    surfaceBg: '#0E182D',
+    ambientOpacity: 0.92,
+  },
   dashboard: {
     id: 'dashboard',
     label: 'Personalised Workspace',
@@ -84,6 +105,15 @@ const MODE_CONFIGS: Record<VisualModeId, VisualModeMeta> = {
     canvasBg: '#070B16',
     surfaceBg: '#0E1628',
     ambientOpacity: 0.5,
+  },
+  workspace: {
+    id: 'workspace',
+    label: 'Project Workspace',
+    accent: '#38BDF8',
+    secondaryAccent: '#64F4C3',
+    canvasBg: '#060B16',
+    surfaceBg: '#0E1526',
+    ambientOpacity: 0.4,
   },
   portfolio: {
     id: 'portfolio',
@@ -96,7 +126,13 @@ const MODE_CONFIGS: Record<VisualModeId, VisualModeMeta> = {
   },
 };
 
-export function resolveVisualMode(pathname: string): {
+export function resolveVisualMode(
+  pathname: string,
+  options?: {
+    override?: 'auto' | 'focus' | 'standard';
+    celebrating?: boolean;
+  }
+): {
   mode: VisualModeMeta;
   worldAccent?: string;
   worldSecondary?: string;
@@ -104,7 +140,9 @@ export function resolveVisualMode(pathname: string): {
   let id: VisualModeId = 'dashboard';
   let worldIdx = -1;
 
-  if (pathname === '/') {
+  if (options?.celebrating) {
+    id = 'celebration';
+  } else if (pathname === '/') {
     id = 'cinematic';
   } else if (pathname.startsWith('/character')) {
     id = 'character-studio';
@@ -127,18 +165,28 @@ export function resolveVisualMode(pathname: string): {
     id = 'challenge';
     const lvl = pathname.replace('/boss/', '').split('/')[0];
     worldIdx = getWorldIndexForLevel(lvl);
+  } else if (pathname.startsWith('/assessment') || pathname.startsWith('/gaps')) {
+    id = 'assessment';
+  } else if (pathname.startsWith('/projects')) {
+    id = 'workspace';
   } else if (pathname.startsWith('/passport')) {
     id = 'portfolio';
   } else if (
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/roadmap') ||
-    pathname.startsWith('/assessment') ||
-    pathname.startsWith('/gaps') ||
-    pathname.startsWith('/projects') ||
     pathname.startsWith('/mentor') ||
     pathname.startsWith('/achievements') ||
     pathname.startsWith('/settings') ||
     pathname.startsWith('/about')
+  ) {
+    id = 'dashboard';
+  }
+
+  if (options?.override === 'focus' && id !== 'cinematic' && id !== 'celebration') {
+    id = 'focus';
+  } else if (
+    options?.override === 'standard' &&
+    (id === 'focus' || id === 'assessment')
   ) {
     id = 'dashboard';
   }

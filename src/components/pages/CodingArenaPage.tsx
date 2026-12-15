@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -20,6 +20,7 @@ import {
   Terminal,
   XCircle,
 } from 'lucide-react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import { levels, levelsById } from '../../data/loadCurriculum';
 import type { PracticalSubmission, UserProfile } from '../../types/curriculum';
 import {
@@ -29,6 +30,7 @@ import {
   type ExecutionBatchResult,
   type ExecutionStatus,
 } from '../../utils/isolatedRunner';
+import { classifyLevelTaskType } from '../../utils/taskClassification';
 import {
   CodeEditorPane,
   type EditorLanguageId,
@@ -36,6 +38,7 @@ import {
 } from '../arena/CodeEditorPane';
 import { NonCodingTaskPanel } from '../arena/NonCodingTaskPanel';
 import { CodeBlock } from '../learn/CodeBlock';
+import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { Button } from '../ui/Button';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
 import { useToast } from '../ui/ToastProvider';
@@ -106,6 +109,7 @@ export function CodingArenaPage({
   const { levelId } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { saveArenaDraft, incrementArenaFailure } = useLearningJourney();
 
   const resolvedId = levelId && levelsById[levelId] ? levelId : user.last || 'P1';
   const level = levelsById[resolvedId];
@@ -126,6 +130,7 @@ export function CodingArenaPage({
   );
   const [showHint, setShowHint] = useState<Record<number, boolean>>({});
   const [showSolution, setShowSolution] = useState<Record<number, boolean>>({});
+  const draftTimerRef = useRef<number | null>(null);
 
   const [demoInputs, setDemoInputs] = useState<string[]>(() =>
     CLOCKKEEPER_PUZZLES.map(() => '')
@@ -138,15 +143,24 @@ export function CodingArenaPage({
   );
 
   useEffect(() => {
-    setActiveExerciseIdx(0);
+    const initialDone = user.practiceDone[resolvedId] ?? [];
+    const firstPending = (level?.practice ?? []).findIndex((_, i) => !initialDone.includes(i));
+    const startIdx = firstPending !== -1 ? firstPending : 0;
+    setActiveExerciseIdx(startIdx);
     setShowHint({});
     setShowSolution({});
     setExecResult(null);
     setSelectedLang(runtimeInfo.defaultEditorLanguage);
-    setCustomStdin(level?.practice[0]?.tests[0]?.input ?? '');
+    setCustomStdin(level?.practice[startIdx]?.tests[0]?.input ?? '');
     if (level) onVisitLesson(level.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (draftTimerRef.current) window.clearTimeout(draftTimerRef.current);
+    };
+  }, []);
 
   if (!level) return null;
 
@@ -154,15 +168,37 @@ export function CodingArenaPage({
   const activeExercise = level.practice[activeExerciseIdx] ?? level.practice[0];
   const scratchKey = `${level.id}-${activeExerciseIdx}`;
   const savedSubmission = user.arenaSubmissions[scratchKey];
+  const savedDraft = user.arenaDrafts?.[scratchKey];
   const currentCode =
-    codes[scratchKey] ?? savedSubmission?.code ?? level.starter ?? '';
+    codes[scratchKey] ?? savedDraft?.code ?? savedSubmission?.code ?? level.starter ?? '';
+  const failureCount = savedDraft?.failureCount ?? 0;
+  const lastError = savedDraft?.lastError;
   const isPracticed = completedIndices.includes(activeExerciseIdx);
+  const taskMeta = classifyLevelTaskType(level, activeExercise?.task);
+  const nextPendingIdx = level.practice.findIndex(
+    (_, idx) => idx !== activeExerciseIdx && !completedIndices.includes(idx)
+  );
 
   const executableTestCount = activeExercise.tests.filter((t) =>
     isExecutableTestCase(t, runtimeInfo.runtimeKind, level.id)
   ).length;
   const hasAutomatedTests =
     runtimeInfo.canExecuteInBrowser && executableTestCount > 0;
+
+  const handleCodeChange = (val: string) => {
+    setCodes((prev) => ({ ...prev, [scratchKey]: val }));
+    if (draftTimerRef.current) window.clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = window.setTimeout(() => {
+      saveArenaDraft(scratchKey, {
+        key: scratchKey,
+        code: val,
+        language: LANGUAGE_LABELS[selectedLang],
+        updatedAt: new Date().toISOString(),
+        failureCount: savedDraft?.failureCount ?? 0,
+        lastError: savedDraft?.lastError,
+      });
+    }, 450);
+  };
 
   const handleSelectExercise = (idx: number) => {
     setActiveExerciseIdx(idx);
@@ -217,6 +253,7 @@ export function CodingArenaPage({
     });
 
     if (result.overallStatus === 'Passed' && result.tests.length > 0) {
+      saveArenaDraft(scratchKey, null);
       onMarkPracticePassed(level.id, activeExerciseIdx);
       showToast(
         `All Test Cases Passed!`,
@@ -238,9 +275,23 @@ export function CodingArenaPage({
         'info'
       );
     } else {
+      const failedCase = result.tests.find((t) => t.status !== 'Passed');
+      const errMsg =
+        result.stderr ||
+        failedCase?.error ||
+        (failedCase ? `Expected ${failedCase.expected}, got ${failedCase.actual || '(empty)'}` : result.overallStatus);
+      incrementArenaFailure(
+        scratchKey,
+        errMsg,
+        currentCode,
+        LANGUAGE_LABELS[selectedLang]
+      );
+      if (failureCount + 1 >= 2) {
+        setShowHint((prev) => ({ ...prev, [activeExerciseIdx]: true }));
+      }
       showToast(
         `Submission: ${result.overallStatus}`,
-        'Inspect the test case table and console below to refine your solution.',
+        'Your code is preserved — inspect Expected vs Actual and hints below.',
         'warning'
       );
     }
@@ -276,6 +327,14 @@ export function CodingArenaPage({
     }
   };
 
+  const showFailureTip =
+    !isPracticed &&
+    ((execResult &&
+      execResult.overallStatus !== 'Passed' &&
+      execResult.overallStatus !== 'Pending Review' &&
+      execResult.overallStatus !== 'Unavailable') ||
+      failureCount > 0);
+
   return (
     <div
       className={
@@ -288,7 +347,7 @@ export function CodingArenaPage({
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
         <div>
           <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
-            Developer Workspace · {level.id} · {level.world}
+            {taskMeta.label} · {level.id} · {level.world}
           </span>
           <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
             {level.title}
@@ -358,13 +417,25 @@ export function CodingArenaPage({
               tone="cyan"
             />
           </div>
-          {completedIndices.length >= 2 && (
-            <Button variant="primary" size="sm" onClick={() => navigate(`/boss/${level.id}`)}>
-              <Swords className="h-3.5 w-3.5" />
-              <span>Ready · Challenge Boss</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {isPracticed && nextPendingIdx !== -1 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleSelectExercise(nextPendingIdx)}
+              >
+                <span>Continue to Exercise 0{nextPendingIdx + 1}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            {completedIndices.length >= 2 && (
+              <Button variant="primary" size="sm" onClick={() => navigate(`/boss/${level.id}`)}>
+                <Swords className="h-3.5 w-3.5" />
+                <span>Challenge the Boss</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="mt-3.5 flex flex-wrap gap-2">
@@ -396,6 +467,15 @@ export function CodingArenaPage({
         </div>
       </div>
 
+      {showFailureTip && (
+        <ContextualNovaTip
+          context="practice_fail"
+          levelId={level.id}
+          failureCount={Math.max(1, failureCount)}
+          errorSummary={lastError || execResult?.stderr}
+        />
+      )}
+
       {/* DESKTOP 3-PANEL IDE WORKSPACE: LEFT (Problem) | RIGHT (Editor) */}
       <div className="mt-5 grid gap-5 lg:grid-cols-[0.95fr_1.25fr]">
         {/* LEFT PANEL: Problem Specification */}
@@ -403,7 +483,7 @@ export function CodingArenaPage({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
-                Exercise 0{activeExerciseIdx + 1} · {level.difficulty}
+                Exercise 0{activeExerciseIdx + 1} · {taskMeta.label} · {level.difficulty}
               </span>
               {level.topics && (
                 <span className="font-mono text-[11px] text-[#A8B3CF]">
@@ -549,6 +629,7 @@ export function CodingArenaPage({
               onSaveSubmission={(sub, verifyNow) => {
                 onSaveSubmission(scratchKey, sub);
                 if (verifyNow) {
+                  saveArenaDraft(scratchKey, null);
                   onMarkPracticePassed(level.id, activeExerciseIdx);
                   showToast(
                     'Self-Assessment Verified',
@@ -618,9 +699,7 @@ export function CodingArenaPage({
 
                 <CodeEditorPane
                   value={currentCode}
-                  onChange={(val) =>
-                    setCodes((prev) => ({ ...prev, [scratchKey]: val }))
-                  }
+                  onChange={handleCodeChange}
                   language={selectedLang}
                   theme={editorTheme}
                   fontSize={fontSize}

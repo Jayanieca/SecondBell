@@ -22,7 +22,7 @@ interface WorldInspectorPanelProps {
   user: UserProfile;
   onEnterWorld: (worldIndex: number) => void;
   onOpenQuest: (levelId: string) => void;
-  onCloseMobile?: () => void;
+  onClose?: () => void;
 }
 
 export function WorldInspectorPanel({
@@ -30,14 +30,14 @@ export function WorldInspectorPanel({
   user,
   onEnterWorld,
   onOpenQuest,
-  onCloseMobile,
+  onClose,
 }: WorldInspectorPanelProps) {
   const theme = WORLD_THEMES[snapshot.worldIndex] ?? WORLD_THEMES[0];
   const recommendedLevel = levelsById[snapshot.recommendedQuestId];
 
   const statusMeta = {
     completed: {
-      label: 'World Completed',
+      label: 'World Mastered',
       icon: Award,
       cls: 'text-[#FBBF24]',
     },
@@ -47,7 +47,7 @@ export function WorldInspectorPanel({
       cls: 'text-[#64F4C3]',
     },
     available: {
-      label: 'Available Now',
+      label: snapshot.isOptionalForCareer ? 'Optional Track · Open' : 'Available Now',
       icon: Compass,
       cls: 'text-[#7DD3FC]',
     },
@@ -63,18 +63,18 @@ export function WorldInspectorPanel({
   return (
     <aside
       aria-label={`${theme.name} details`}
-      className="sb-card flex h-full flex-col overflow-hidden"
+      className="sb-card flex max-h-[46vh] flex-col overflow-hidden border border-[#A8B3CF]/25 bg-[#080D1A]/95 backdrop-blur-xl lg:max-h-[calc(100vh-11.5rem)]"
     >
       {/* World Illustration Banner */}
-      <div className="relative h-40 w-full shrink-0 overflow-hidden">
+      <div className="relative h-32 w-full shrink-0 overflow-hidden sm:h-36">
         <WorldLandscape worldIndex={snapshot.worldIndex} />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#10182B] via-[#10182B]/30 to-transparent" />
-        {onCloseMobile && (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080D1A] via-[#080D1A]/35 to-transparent" />
+        {onClose && (
           <button
             type="button"
-            onClick={onCloseMobile}
-            aria-label="Close world details"
-            className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#080D1A]/80 text-[#F8FAFC] lg:hidden"
+            onClick={onClose}
+            aria-label="Close world inspector"
+            className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#A8B3CF]/25 bg-[#080D1A]/85 text-[#F8FAFC] hover:border-[#64F4C3]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -85,52 +85,54 @@ export function WorldInspectorPanel({
               <StatusIcon className="h-3.5 w-3.5" />
               <span>{statusMeta.label}</span>
             </div>
-            <h2 className="mt-0.5 text-xl font-bold text-[#F8FAFC]">{theme.name}</h2>
+            <h2 className="mt-0.5 text-lg font-bold text-[#F8FAFC] sm:text-xl">{theme.name}</h2>
           </div>
-          {snapshot.isOnCareerRoute && (
+          {snapshot.isOnCareerRoute ? (
             <span className="font-mono text-[11px] font-semibold text-[#64F4C3]">
               {snapshot.onRouteCount} route quests
             </span>
-          )}
+          ) : snapshot.isOptionalForCareer ? (
+            <span className="font-mono text-[11px] text-[#A8B3CF]">Optional XP</span>
+          ) : null}
         </div>
       </div>
 
-      {/* Body Content */}
-      <div className="flex flex-1 flex-col justify-between space-y-5 p-5">
+      {/* Scrollable Inspector Body */}
+      <div className="flex flex-1 flex-col justify-between space-y-4 overflow-y-auto p-4 sm:p-5">
         <div className="space-y-4">
-          <p className="m-0 text-sm leading-relaxed text-[#A8B3CF]">{theme.description}</p>
+          <p className="m-0 text-xs leading-relaxed text-[#A8B3CF] sm:text-sm">
+            {theme.description}
+          </p>
 
-          {/* Metrics Strip (Unboxed clean typography) */}
-          <div className="grid grid-cols-3 gap-3 border-y border-[#A8B3CF]/15 py-3 text-xs">
+          {/* Metrics Strip */}
+          <div className="grid grid-cols-3 gap-3 border-y border-[#A8B3CF]/15 py-2.5 text-xs">
             <div>
               <div className="text-[#A8B3CF]">Levels</div>
-              <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-[#F8FAFC]">
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[#F8FAFC] sm:text-base">
                 {snapshot.totalLevels}
               </div>
             </div>
             <div>
               <div className="text-[#A8B3CF]">Completed</div>
-              <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-[#64F4C3]">
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[#64F4C3] sm:text-base">
                 {snapshot.completedLevels} / {snapshot.totalLevels}
               </div>
             </div>
             <div>
               <div className="text-[#A8B3CF]">Available XP</div>
-              <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-[#FBBF24]">
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[#FBBF24] sm:text-base">
                 {snapshot.totalXp.toLocaleString()}
               </div>
             </div>
           </div>
 
-          {/* Current Progress */}
           <ProgressIndicator
             value={snapshot.completedLevels}
             max={snapshot.totalLevels}
-            label={`Current progress (${snapshot.earnedXp.toLocaleString()} / ${snapshot.totalXp.toLocaleString()} XP earned)`}
+            label={`Progress (${snapshot.earnedXp.toLocaleString()} / ${snapshot.totalXp.toLocaleString()} XP)`}
             tone={snapshot.state === 'completed' ? 'gold' : 'mint'}
           />
 
-          {/* Skills Taught */}
           <div>
             <div className="text-xs font-semibold text-[#F8FAFC]">Skills taught</div>
             <p className="mt-1 mb-0 text-xs leading-relaxed text-[#A8B3CF]">
@@ -144,7 +146,7 @@ export function WorldInspectorPanel({
               {snapshot.missingPrerequisites.length > 0 ? (
                 <>
                   <Lock className="h-3.5 w-3.5 text-[#FBBF24]" />
-                  <span>Missing prerequisites for verified progression</span>
+                  <span>Missing prerequisites for verified completion</span>
                 </>
               ) : (
                 <>
@@ -157,8 +159,8 @@ export function WorldInspectorPanel({
             {snapshot.missingPrerequisites.length > 0 ? (
               <div className="mt-2 space-y-2">
                 <p className="m-0 text-xs text-[#A8B3CF]">
-                  Complete the foundational quests below to unlock verified progression, or
-                  enter now in Study Preview mode.
+                  Complete the foundational quest below to unlock verified progression, or enter
+                  now in Study Preview mode.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {snapshot.missingPrerequisites.map((reqId) => {
@@ -180,16 +182,14 @@ export function WorldInspectorPanel({
               </div>
             ) : (
               <p className="mt-1 mb-0 text-xs text-[#A8B3CF]">
-                {snapshot.eligibleLevelIds.length} of {snapshot.totalLevels} quests in{' '}
-                {theme.name} are ready for verified completion on your{' '}
+                {snapshot.eligibleLevelIds.length} of {snapshot.totalLevels} quests ready on your{' '}
                 <strong className="text-[#F8FAFC]">{user.role}</strong> path.
               </p>
             )}
           </div>
 
-          {/* Recommended Next Quest */}
           {recommendedLevel && (
-            <div className="sb-surface p-3.5">
+            <div className="sb-surface p-3">
               <div className="text-[11px] font-medium text-[#22D3EE]">
                 Recommended next quest
               </div>
@@ -215,16 +215,13 @@ export function WorldInspectorPanel({
           )}
         </div>
 
-        {/* Enter World Action */}
         <Button
           variant="primary"
-          size="lg"
-          className="w-full"
+          size="md"
+          className="w-full shrink-0"
           onClick={() => onEnterWorld(snapshot.worldIndex)}
         >
-          <span>
-            {snapshot.state === 'locked' ? 'Preview World Map' : 'Enter World'}
-          </span>
+          <span>{snapshot.state === 'locked' ? 'Preview World Map' : 'Enter World'}</span>
           <ArrowRight className="h-4 w-4" />
         </Button>
       </div>

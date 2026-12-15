@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Award,
@@ -11,10 +11,13 @@ import {
 import { getRoute, isLevelCompleted, roles } from '../../data/loadCurriculum';
 import { PROJECT_CATALOG, type ProjectCatalogItem } from '../../data/projectCatalog';
 import type { ProjectStatus, ProjectWorkspaceRecord, UserProfile } from '../../types/curriculum';
+import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
+import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
 import { useToast } from '../ui/ToastProvider';
+import { db, doc, setDoc } from '../../utils/firebase';
 
 interface ProjectArenaPageProps {
   user: UserProfile;
@@ -57,6 +60,51 @@ export function ProjectArenaPage({
   const [selectedCapstoneRole, setSelectedCapstoneRole] = useState<string>(user.role);
   const capstoneRoute = getRoute(selectedCapstoneRole);
   const capstoneCompleted = isLevelCompleted('I8', user);
+  const autoSaveTimerRef = useRef<number | null>(null);
+
+  // Debounced auto-save when editing workspace notes, milestones, or URLs
+  useEffect(() => {
+    if (!workspaceModalOpen || !activeProject) return;
+    const hasAnyInput =
+      Boolean(notes.trim()) ||
+      Boolean(repoUrl.trim()) ||
+      Boolean(liveUrl.trim()) ||
+      completedMilestones.length > 0;
+    if (!hasAnyInput) return;
+
+    if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      const existing = user.projectWorkspaces[activeProject.id];
+      const nextStatus: ProjectStatus =
+        existing?.status === 'Verified' || existing?.status === 'Submitted'
+          ? existing.status
+          : completedMilestones.length === activeProject.milestones.length
+          ? 'Ready for Submission'
+          : 'In Progress';
+      saveProjectWorkspace(activeProject.id, {
+        projectId: activeProject.id,
+        status: nextStatus,
+        completedMilestones,
+        notes,
+        repoUrl: repoUrl.trim(),
+        liveUrl: liveUrl.trim(),
+        screenshots: existing?.screenshots ?? [],
+        docs: docs.trim(),
+        testingEvidence: testingEvidence.trim(),
+        limitations: limitations.trim(),
+        futurePlans: existing?.futurePlans ?? '',
+        rubricScores: existing?.rubricScores ?? {},
+        verified: nextStatus === 'Verified',
+        submissionDate: existing?.submissionDate,
+        updatedAt: new Date().toLocaleDateString(),
+      });
+    }, 600);
+
+    return () => {
+      if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes, repoUrl, liveUrl, completedMilestones, workspaceModalOpen, activeProject?.id]);
 
   const openProjectWorkspace = (item: ProjectCatalogItem) => {
     setActiveProject(item);
@@ -95,7 +143,14 @@ export function ProjectArenaPage({
     }
 
     const isDone = completedMilestones.length === activeProject.milestones.length;
-    const finalStatus: ProjectStatus = statusToSet === 'Verified' ? 'Verified' : statusToSet === 'Submitted' ? 'Submitted' : isDone ? 'Ready for Submission' : 'In Progress';
+    const finalStatus: ProjectStatus =
+      statusToSet === 'Verified'
+        ? 'Verified'
+        : statusToSet === 'Submitted' || statusToSet === 'Ready for Submission'
+        ? 'Submitted'
+        : isDone
+        ? 'Ready for Submission'
+        : 'In Progress';
 
     const record: ProjectWorkspaceRecord = {
       projectId: activeProject.id,
@@ -111,12 +166,44 @@ export function ProjectArenaPage({
       futurePlans: '',
       rubricScores: {},
       verified: finalStatus === 'Verified',
-      submissionDate: finalStatus === 'Submitted' || finalStatus === 'Verified' ? new Date().toLocaleDateString() : undefined,
+      submissionDate:
+        finalStatus === 'Submitted' || finalStatus === 'Verified'
+          ? new Date().toLocaleDateString()
+          : undefined,
       updatedAt: new Date().toLocaleDateString(),
     };
 
     saveProjectWorkspace(activeProject.id, record);
-    showToast('Project Progress Saved', `${activeProject.title} status updated to ${finalStatus}.`, 'success');
+
+    if (finalStatus === 'Submitted' && user.uid) {
+      const submissionId = `sub_${user.uid}_${activeProject.id}`;
+      void setDoc(
+        doc(db, 'submissions', submissionId),
+        {
+          id: submissionId,
+          studentUid: user.uid,
+          studentName: user.name || 'Explorer',
+          projectId: activeProject.id,
+          projectTitle: activeProject.title,
+          category: activeProject.category,
+          repoUrl: repoUrl.trim(),
+          liveUrl: liveUrl.trim(),
+          notes: notes.trim(),
+          testingEvidence: testingEvidence.trim(),
+          completedMilestones,
+          status: 'Pending Review',
+          submittedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      showToast(
+        'Project Submitted for Review',
+        `${activeProject.title} has entered the reviewer verification queue.`,
+        'success'
+      );
+    } else {
+      showToast('Project Progress Saved', `${activeProject.title} status updated to ${finalStatus}.`, 'success');
+    }
     setWorkspaceModalOpen(false);
   };
 
@@ -185,6 +272,7 @@ export function ProjectArenaPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <ContinueAdventureButton size="sm" compact />
             <Button
               variant="violet"
               size="sm"
@@ -203,6 +291,8 @@ export function ProjectArenaPage({
           </div>
         </div>
       </header>
+
+      <ContextualNovaTip context="projects" />
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[#A8B3CF]/15 pb-4">

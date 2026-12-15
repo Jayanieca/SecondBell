@@ -14,6 +14,7 @@ import type {
   UserProfile,
 } from '../../types/curriculum';
 import { generateCareerRoadmap } from '../../utils/roadmapEngine';
+import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
 import { RoadmapAiCoachPanel } from '../roadmap/RoadmapAiCoachPanel';
 import { RoadmapDestinationCard } from '../roadmap/RoadmapDestinationCard';
 import { RoadmapInputsPanel } from '../roadmap/RoadmapInputsPanel';
@@ -81,6 +82,7 @@ export function RoadmapPage({
         </div>
 
         <div className="flex flex-wrap gap-2.5 shrink-0">
+          <ContinueAdventureButton user={user} size="sm" compact />
           <Button variant="violet" size="sm" onClick={() => navigate('/assessment')}>
             <Target className="h-4 w-4" />
             <span>Skill Assessment</span>

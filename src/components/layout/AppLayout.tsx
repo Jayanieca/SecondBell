@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import type { UserProfile } from '../../types/curriculum';
 import { resolveVisualMode } from '../../utils/visualModes';
 import { AmbientEnvironment } from '../environment/AmbientEnvironment';
@@ -13,24 +14,59 @@ import { TopNav } from './TopNav';
 interface AppLayoutProps {
   user: UserProfile;
   memoryOnly: boolean;
+  cloudSyncStatus?: 'synced' | 'saving' | 'offline' | 'guest';
+  lastSyncedAt?: string;
+  onLogout?: () => void;
   children: ReactNode;
 }
 
-export function AppLayout({ user, memoryOnly, children }: AppLayoutProps) {
+export function AppLayout({
+  user,
+  memoryOnly,
+  cloudSyncStatus,
+  lastSyncedAt,
+  onLogout,
+  children,
+}: AppLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const location = useLocation();
+  const { celebrating } = useLearningJourney();
 
-  const visual = resolveVisualMode(location.pathname);
+  const visual = resolveVisualMode(location.pathname, {
+    override: user.preferences.interfaceModeOverride ?? 'auto',
+    celebrating,
+  });
   const isLanding = location.pathname === '/';
+  const isCharacterStudio = location.pathname.startsWith('/character');
+  const isWorldMapRoute =
+    location.pathname === '/worlds' || location.pathname.startsWith('/worlds/');
+  const isActiveAssessment =
+    location.pathname === '/assessment' && Boolean(user.diagnosticDraft);
 
   const hideDesktopSidebar =
     isLanding ||
+    isCharacterStudio ||
+    isWorldMapRoute ||
+    isActiveAssessment ||
+    visual.mode.id === 'focus' ||
     location.pathname === '/about' ||
-    location.pathname === '/character' ||
     location.pathname.startsWith('/quest/') ||
     location.pathname.startsWith('/arena') ||
     location.pathname.startsWith('/boss');
+
+  if (isCharacterStudio) {
+    return (
+      <div
+        data-visual-mode={visual.mode.id}
+        className="relative flex min-h-screen flex-col text-[#F8FAFC]"
+      >
+        <main id="main-content" tabIndex={-1} className="w-full flex-1">
+          {children}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -51,6 +87,9 @@ export function AppLayout({ user, memoryOnly, children }: AppLayoutProps) {
           user={user}
           mobileMenuOpen={mobileMenuOpen}
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
+          cloudSyncStatus={cloudSyncStatus}
+          lastSyncedAt={lastSyncedAt}
+          onLogout={onLogout}
         />
 
         <AnimatePresence>
@@ -76,7 +115,7 @@ export function AppLayout({ user, memoryOnly, children }: AppLayoutProps) {
           )}
         </AnimatePresence>
 
-        {isLanding ? (
+        {isLanding || isWorldMapRoute ? (
           <main id="main-content" tabIndex={-1} className="w-full flex-1">
             {children}
           </main>
@@ -111,8 +150,8 @@ export function AppLayout({ user, memoryOnly, children }: AppLayoutProps) {
           </div>
         )}
 
-        <Footer memoryOnly={memoryOnly} />
-        {!isLanding && <NovaFloatingWidget user={user} />}
+        {!isWorldMapRoute && <Footer memoryOnly={memoryOnly} />}
+        {!isLanding && !isWorldMapRoute && <NovaFloatingWidget user={user} />}
         <MobileBottomNav user={user} />
       </div>
     </div>

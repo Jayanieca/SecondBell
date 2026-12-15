@@ -102,7 +102,11 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       const qPassed = hasPassedQuiz(lvl.id, user);
       const pPassed = hasCompletedPractice(lvl.id, user);
       if (qPassed || pPassed || user.bossCleared[lvl.id]) {
-        for (const topic of lvl.topics ?? []) {
+        const topics = (lvl.topics ?? '')
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean);
+        for (const topic of topics) {
           const existing = map.get(topic) ?? {
             skillName: topic,
             levels: [],

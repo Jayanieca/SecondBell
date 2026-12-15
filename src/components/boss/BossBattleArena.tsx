@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Clock,
@@ -12,8 +12,10 @@ import {
   Sparkles,
   Swords,
   Terminal,
+  X,
   Zap,
 } from 'lucide-react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import {
   ACHIEVEMENTS,
   getMissingPrerequisites,
@@ -32,10 +34,13 @@ import {
   isExecutableTestCase,
   type ExecutionBatchResult,
 } from '../../utils/isolatedRunner';
+import { computeLevelCompletionRewards } from '../../utils/journeyEngine';
+import { classifyLevelTaskType } from '../../utils/taskClassification';
 import { CodeEditorPane, type EditorLanguageId, type EditorThemeId } from '../arena/CodeEditorPane';
 import { NonCodingTaskPanel } from '../arena/NonCodingTaskPanel';
 import { BossIllustration } from '../artwork/BossIllustration';
 import { CodeBlock } from '../learn/CodeBlock';
+import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/ToastProvider';
@@ -71,14 +76,22 @@ export function BossBattleArena({
 }: BossBattleArenaProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { saveArenaDraft, incrementArenaFailure, setCelebrating } = useLearningJourney();
 
   const worldIdx = Math.max(0, getWorldIndexForLevel(level.id));
   const arenaTheme = WORLD_ARENA_THEMES[worldIdx] ?? WORLD_ARENA_THEMES[0];
   const runtimeInfo = useMemo(() => classifyLevelRuntime(level), [level]);
+  const taskMeta = useMemo(
+    () => classifyLevelTaskType(level, level.boss.task),
+    [level]
+  );
   const submissionKey = `boss-${level.id}`;
   const savedSub = user.arenaSubmissions[submissionKey];
+  const savedDraft = user.arenaDrafts?.[submissionKey];
 
-  const [code, setCode] = useState<string>(savedSub?.code ?? level.starter ?? '');
+  const [code, setCode] = useState<string>(
+    savedDraft?.code ?? savedSub?.code ?? level.starter ?? ''
+  );
   const [editorLanguage, setEditorLanguage] = useState<EditorLanguageId>(
     runtimeInfo.defaultEditorLanguage
   );
@@ -87,6 +100,7 @@ export function BossBattleArena({
   const [execResult, setExecResult] = useState<ExecutionBatchResult | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
+  const [introDismissed, setIntroDismissed] = useState(false);
   const [bossState, setBossState] = useState<'idle' | 'hit' | 'defeated'>(
     user.bossCleared[level.id] ? 'defeated' : 'idle'
   );
@@ -95,24 +109,45 @@ export function BossBattleArena({
     level.boss.tests.map(() => Boolean(user.bossCleared[level.id]))
   );
 
+  const beforeUserRef = useRef<UserProfile | null>(null);
+  const defeatLockRef = useRef(false);
+  const draftTimerRef = useRef<number | null>(null);
+
   // Optional Timed vs Untimed Learning Mode
   const defaultDurationSec = level.id === 'I8' ? 45 * 60 : 15 * 60;
   const [timedMode, setTimedMode] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(defaultDurationSec);
 
+  const cleared = Boolean(user.bossCleared[level.id]);
+
   useEffect(() => {
     const nextSub = user.arenaSubmissions[`boss-${level.id}`];
-    setCode(nextSub?.code ?? level.starter ?? '');
+    const nextDraft = user.arenaDrafts?.[`boss-${level.id}`];
+    setCode(nextDraft?.code ?? nextSub?.code ?? level.starter ?? '');
     setEditorLanguage(runtimeInfo.defaultEditorLanguage);
     setExecResult(null);
     setShowHint(false);
     setShowSolution(false);
+    setIntroDismissed(Boolean(user.bossCleared[level.id]));
     setEnergyBurstMsg(null);
     setBossState(user.bossCleared[level.id] ? 'defeated' : 'idle');
     setCheckedCriteria(level.boss.tests.map(() => Boolean(user.bossCleared[level.id])));
     setSecondsLeft(level.id === 'I8' ? 45 * 60 : 15 * 60);
+    beforeUserRef.current = null;
+    defeatLockRef.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level.id]);
+
+  useEffect(() => {
+    setCelebrating(cleared);
+    return () => setCelebrating(false);
+  }, [cleared, setCelebrating]);
+
+  useEffect(() => {
+    return () => {
+      if (draftTimerRef.current) window.clearTimeout(draftTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!timedMode || user.bossCleared[level.id]) return;
@@ -126,8 +161,9 @@ export function BossBattleArena({
   const missing = getMissingPrerequisites(level.id, user);
   const quizOk = hasPassedQuiz(level.id, user);
   const arenaOk = hasCompletedPractice(level.id, user);
-  const cleared = Boolean(user.bossCleared[level.id]);
   const levelCompletedNow = isLevelCompleted(level.id, user);
+  const failureCount = savedDraft?.failureCount ?? 0;
+  const lastError = savedDraft?.lastError;
 
   const executableCount = level.boss.tests.filter((t) =>
     isExecutableTestCase(t, runtimeInfo.runtimeKind, level.id)
@@ -150,23 +186,23 @@ export function BossBattleArena({
     ((Number(missing.length === 0) + Number(quizOk) + Number(arenaOk)) / 3) * 100
   );
 
-  // Compute newly unlocked downstream levels if boss is cleared
-  const newlyUnlockedLevelIds = useMemo(() => {
-    if (!cleared) return [];
-    const beforeUser = {
+  // Compute rewards & newly unlocked downstream levels idempotently
+  const fallbackBeforeUser = useMemo<UserProfile>(
+    () => ({
       ...user,
       bossCleared: { ...user.bossCleared, [level.id]: false },
       demo: level.id === 'P1' ? false : user.demo,
-    };
-    return levels
-      .filter((candidate) => {
-        if (candidate.id === level.id) return false;
-        const wasMissing = getMissingPrerequisites(candidate.id, beforeUser).length > 0;
-        const nowMissing = getMissingPrerequisites(candidate.id, user).length > 0;
-        return wasMissing && !nowMissing;
-      })
-      .map((l) => l.id);
-  }, [cleared, level.id, user]);
+    }),
+    [user, level.id]
+  );
+
+  const rewards = useMemo(() => {
+    if (!cleared) return undefined;
+    const beforeSnapshot = beforeUserRef.current ?? fallbackBeforeUser;
+    return computeLevelCompletionRewards(beforeSnapshot, user, level.id);
+  }, [cleared, fallbackBeforeUser, level.id, user]);
+
+  const newlyUnlockedLevelIds = rewards?.newlyUnlockedLevelIds ?? [];
 
   const unlockedAchievements = useMemo(
     () => ACHIEVEMENTS.filter((a) => a.isUnlocked(user)),
@@ -176,8 +212,27 @@ export function BossBattleArena({
   const nextEligibleId = getNextEligibleQuest(user);
   const nextLevel = levelsById[nextEligibleId];
 
+  const handleCodeChange = (val: string) => {
+    setCode(val);
+    if (draftTimerRef.current) window.clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = window.setTimeout(() => {
+      saveArenaDraft(submissionKey, {
+        key: submissionKey,
+        code: val,
+        language: level.language ?? editorLanguage,
+        updatedAt: new Date().toISOString(),
+        failureCount: savedDraft?.failureCount ?? 0,
+        lastError: savedDraft?.lastError,
+      });
+    }, 450);
+  };
+
   const triggerBossDefeat = () => {
+    if (defeatLockRef.current && cleared) return;
+    defeatLockRef.current = true;
+    beforeUserRef.current = user;
     setBossState('defeated');
+    saveArenaDraft(submissionKey, null);
     if (!cleared) {
       onToggleBossCleared(level.id, true);
     }
@@ -229,6 +284,13 @@ export function BossBattleArena({
       triggerBossDefeat();
     } else if (passedTests > 0) {
       setBossState('hit');
+      incrementArenaFailure(
+        submissionKey,
+        `${passedTests}/${result.tests.length} boss test cases passed`,
+        code,
+        level.language ?? editorLanguage
+      );
+      if (failureCount + 1 >= 2) setShowHint(true);
       setEnergyBurstMsg(
         `Energy Strike! ${passedTests}/${result.tests.length} boss test cases passed — refine the remaining edge case.`
       );
@@ -240,6 +302,18 @@ export function BossBattleArena({
       );
     } else {
       setBossState('idle');
+      const failedCase = result.tests.find((t) => t.status !== 'Passed');
+      const errMsg =
+        result.stderr ||
+        failedCase?.error ||
+        (failedCase ? `Expected ${failedCase.expected}, got ${failedCase.actual || '(empty)'}` : result.overallStatus);
+      incrementArenaFailure(
+        submissionKey,
+        errMsg,
+        code,
+        level.language ?? editorLanguage
+      );
+      if (failureCount + 1 >= 2) setShowHint(true);
       setEnergyBurstMsg(
         result.stderr
           ? 'Syntax or runtime issue detected — review the feedback below and retry with no XP penalty.'
@@ -256,7 +330,7 @@ export function BossBattleArena({
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-[0.18em] text-[#C4B5FD]">
               <Swords className="h-3.5 w-3.5" />
-              <span>Challenge Mode · {level.id}</span>
+              <span>Challenge Mode · {level.id} · {taskMeta.label}</span>
             </span>
             <span className="text-[#A8B3CF]/50" aria-hidden="true">·</span>
             <span className="font-bold tabular-nums text-[#FBBF24]">
@@ -291,7 +365,13 @@ export function BossBattleArena({
           {/* Challenger Side */}
           <div className="rounded-2xl border border-[#64F4C3]/22 bg-[#060A14]/78 p-4">
             <div className="flex items-center gap-3.5">
-              <PlayerAvatar user={user} size="md" showBadge />
+              <PlayerAvatar
+                user={user}
+                size="md"
+                variant="half"
+                animationState={cleared ? 'questComplete' : 'bossChallenge'}
+                showBadge
+              />
               <div className="min-w-0 flex-1">
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#64F4C3]">
                   Challenger · {user.playerId}
@@ -400,6 +480,25 @@ export function BossBattleArena({
           </div>
         )}
 
+        {/* Skippable Short Encounter Briefing */}
+        {!introDismissed && !cleared && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#8B5CF6]/35 bg-[#120E24]/85 px-4 py-2.5 text-xs">
+            <span className="text-[#E9D5FF]">
+              <strong className="font-mono uppercase text-[#C4B5FD]">Encounter Brief:</strong>{' '}
+              Apply your {level.title} concepts to pass all {level.boss.tests.length} verification
+              criteria against <strong>{level.boss.name}</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={() => setIntroDismissed(true)}
+              className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#A8B3CF] hover:text-[#F8FAFC]"
+            >
+              <span>Skip Brief</span>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Readiness Breakdown */}
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A]/75 p-3 text-xs">
@@ -433,16 +532,27 @@ export function BossBattleArena({
         </div>
       </section>
 
+      {!cleared && failureCount > 0 && (
+        <ContextualNovaTip
+          context="practice_fail"
+          levelId={level.id}
+          failureCount={failureCount}
+          errorSummary={lastError || execResult?.stderr}
+        />
+      )}
+
       {/* VICTORY SCREEN (Shown once boss is defeated) */}
       {cleared && (
         <BossVictoryScreen
           level={level}
+          user={user}
           levelCompletedNow={levelCompletedNow}
           quizOk={quizOk}
           practiceOk={arenaOk}
           unlockedAchievements={unlockedAchievements}
           newlyUnlockedLevelIds={newlyUnlockedLevelIds}
           nextLevelTitle={nextLevel ? `${nextLevel.id} · ${nextLevel.title}` : undefined}
+          rewards={rewards}
           onContinueJourney={() =>
             navigate(nextLevel ? `/quest/${nextLevel.id}` : '/roadmap')
           }
@@ -619,7 +729,7 @@ export function BossBattleArena({
 
                 <CodeEditorPane
                   value={code}
-                  onChange={setCode}
+                  onChange={handleCodeChange}
                   language={editorLanguage}
                   theme={editorTheme}
                   minHeight="280px"

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -36,6 +36,7 @@ import { RoleIllustration } from '../artwork/RoleIllustration';
 import { AssessmentResultsDashboard } from '../assessment/AssessmentResultsDashboard';
 import { AssessmentRunner } from '../assessment/AssessmentRunner';
 import { PracticalCheckpointModal } from '../assessment/PracticalCheckpointModal';
+import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/ToastProvider';
 
@@ -74,10 +75,20 @@ export function SkillAssessmentPage({
   onRecordQuizScore,
 }: SkillAssessmentPageProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { showToast } = useToast();
 
+  const fromOnboarding = Boolean(
+    (location.state as { fromOnboarding?: boolean } | null)?.fromOnboarding
+  );
+  const hasPreselectedCareer = user.created;
   const hasSavedHistory = (user.diagnosticHistory ?? []).length > 0;
-  const [viewMode, setViewMode] = useState<AssessmentViewMode>('entry');
+  const [viewMode, setViewMode] = useState<AssessmentViewMode>(
+    fromOnboarding ? 'setup' : user.diagnosticDraft ? 'entry' : 'entry'
+  );
+  const [showCareerGridInSetup, setShowCareerGridInSetup] = useState<boolean>(
+    !hasPreselectedCareer
+  );
   const [selectedRole, setSelectedRole] = useState<string>(user.role);
   const [background, setBackground] = useState<StudentBackground>(
     user.studentBackground
@@ -371,83 +382,139 @@ export function SkillAssessmentPage({
             )}
           </div>
 
-          {/* Step A: Career Path Grid */}
+          {/* Step A: Career Path (Pre-confirmed if selected in Character Studio) */}
           <section className="space-y-4">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
-                Step 1 · Select Career Target
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
+                  {hasPreselectedCareer && !showCareerGridInSetup
+                    ? 'Step 1 · Career Target Synchronised'
+                    : 'Step 1 · Select Career Target'}
+                </div>
+                <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
+                  {hasPreselectedCareer && !showCareerGridInSetup
+                    ? `${activeBlueprint.displayName} Diagnostic`
+                    : 'Choose Your Target Internship Path'}
+                </h1>
+                <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
+                  {hasPreselectedCareer && !showCareerGridInSetup
+                    ? `Pre-loaded from ${user.name}'s Explorer Profile (${department} · ${yearOfStudy}). Start directly below or tailor background details.`
+                    : 'Questions, practical checks, and skill gap priorities adapt specifically to your chosen career target.'}
+                </p>
               </div>
-              <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
-                Choose Your Target Internship Path
-              </h1>
-              <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
-                Questions, practical checks, and skill gap priorities adapt specifically to
-                your chosen career target.
-              </p>
+
+              {hasPreselectedCareer && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowCareerGridInSetup((v) => !v)}
+                >
+                  <span>
+                    {showCareerGridInSetup ? 'Keep Current Career Target' : 'Change Career Target'}
+                  </span>
+                </Button>
+              )}
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {roles.map((roleKey) => {
-                const bp = CAREER_ROLE_BLUEPRINTS[roleKey];
-                if (!bp) return null;
-                const active = selectedRole === roleKey;
-                return (
-                  <button
-                    key={roleKey}
-                    type="button"
-                    onClick={() => setSelectedRole(roleKey)}
-                    className={`sb-card flex flex-col justify-between p-5 text-left transition-colors ${
-                      active
-                        ? 'border-[#64F4C3] bg-[#17223B]'
-                        : 'hover:border-[#22D3EE]/50'
-                    }`}
-                  >
-                    <div className="space-y-3">
-                      <RoleIllustration role={roleKey} className="h-28 w-full" />
-
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <h2 className="m-0 text-lg font-bold text-[#F8FAFC]">
-                            {bp.displayName}
-                          </h2>
-                          {active && (
-                            <span className="font-mono text-xs font-bold text-[#64F4C3]">
-                              Selected
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#A8B3CF]">
-                          {bp.description}
-                        </p>
-                      </div>
-
-                      <div className="text-xs">
-                        <div className="font-mono text-[11px] font-semibold text-[#22D3EE]">
-                          Required Skills
-                        </div>
-                        <p className="mt-0.5 mb-0 text-[#F8FAFC]/90">
-                          {bp.skills.map((s) => s.skillName).join(' · ')}
-                        </p>
-                      </div>
-
-                      <div className="text-xs">
-                        <div className="font-mono text-[11px] font-semibold text-[#A8B3CF]">
-                          Relevant Worlds
-                        </div>
-                        <p className="mt-0.5 mb-0 text-[#A8B3CF]">
-                          {bp.worldNames.join(' · ')}
-                        </p>
-                      </div>
+            {hasPreselectedCareer && !showCareerGridInSetup ? (
+              <div className="sb-card flex flex-col justify-between gap-4 border-[#64F4C3]/40 bg-gradient-to-br from-[#0F1B33] via-[#0B1222] to-[#060A14] p-5 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-4">
+                  <RoleIllustration role={selectedRole} className="h-20 w-28 shrink-0" />
+                  <div>
+                    <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#64F4C3]">
+                      {user.exploringBeforeDeciding
+                        ? 'Explorer Path Baseline Calibration'
+                        : 'Active Career Target'}
                     </div>
+                    <h2 className="m-0 text-lg font-bold text-[#F8FAFC]">
+                      {user.exploringBeforeDeciding
+                        ? `Foundation Explorer (${activeBlueprint.displayName} Calibration)`
+                        : activeBlueprint.displayName}
+                    </h2>
+                    <p className="mt-1 mb-0 text-xs text-[#A8B3CF]">
+                      {activeBlueprint.skills.map((s) => s.skillName).join(' · ')}
+                    </p>
+                  </div>
+                </div>
 
-                    <div className="mt-4 border-t border-[#A8B3CF]/15 pt-3 text-xs">
-                      <span className="font-mono text-[11px] text-[#FBBF24]">Capstone:</span>{' '}
-                      <span className="text-[#F8FAFC]">{bp.capstoneProject}</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                <div className="flex flex-wrap gap-2">
+                  {user.diagnosticDraft && (
+                    <Button variant="gold" size="lg" onClick={resumeSavedDraft}>
+                      <Play className="h-4 w-4" />
+                      <span>Resume Draft</span>
+                    </Button>
+                  )}
+                  <Button variant="primary" size="lg" onClick={startNewAssessment}>
+                    <Sparkles className="h-4 w-4" />
+                    <span>Start Assessment Now</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {roles.map((roleKey) => {
+                  const bp = CAREER_ROLE_BLUEPRINTS[roleKey];
+                  if (!bp) return null;
+                  const active = selectedRole === roleKey;
+                  return (
+                    <button
+                      key={roleKey}
+                      type="button"
+                      onClick={() => setSelectedRole(roleKey)}
+                      className={`sb-card flex flex-col justify-between p-5 text-left transition-colors ${
+                        active
+                          ? 'border-[#64F4C3] bg-[#17223B]'
+                          : 'hover:border-[#22D3EE]/50'
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <RoleIllustration role={roleKey} className="h-28 w-full" />
+
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <h2 className="m-0 text-lg font-bold text-[#F8FAFC]">
+                              {bp.displayName}
+                            </h2>
+                            {active && (
+                              <span className="font-mono text-xs font-bold text-[#64F4C3]">
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1.5 text-xs leading-relaxed text-[#A8B3CF]">
+                            {bp.description}
+                          </p>
+                        </div>
+
+                        <div className="text-xs">
+                          <div className="font-mono text-[11px] font-semibold text-[#22D3EE]">
+                            Required Skills
+                          </div>
+                          <p className="mt-0.5 mb-0 text-[#F8FAFC]/90">
+                            {bp.skills.map((s) => s.skillName).join(' · ')}
+                          </p>
+                        </div>
+
+                        <div className="text-xs">
+                          <div className="font-mono text-[11px] font-semibold text-[#A8B3CF]">
+                            Relevant Worlds
+                          </div>
+                          <p className="mt-0.5 mb-0 text-[#A8B3CF]">
+                            {bp.worldNames.join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 border-t border-[#A8B3CF]/15 pt-3 text-xs">
+                        <span className="font-mono text-[11px] text-[#FBBF24]">Capstone:</span>{' '}
+                        <span className="text-[#F8FAFC]">{bp.capstoneProject}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Step B: Optional Student Background */}
@@ -655,23 +722,26 @@ export function SkillAssessmentPage({
 
       {/* 4 & 5. DISTRACTION-FREE DIAGNOSTIC ASSESSMENT RUNNER */}
       {viewMode === 'running' && (
-        <AssessmentRunner
-          role={selectedRole}
-          questions={sessionQuestions}
-          practicals={sessionPracticals}
-          initialDraft={activeDraft}
-          onSaveDraft={(draft) => onSaveDraft(draft)}
-          onSaveAndExit={(draft) => {
-            onSaveDraft(draft);
-            setViewMode('entry');
-            showToast(
-              'Progress Saved',
-              'Resume your diagnostic assessment anytime from this page.',
-              'info'
-            );
-          }}
-          onSubmitAssessment={handleCompleteAssessment}
-        />
+        <div className="mx-auto max-w-4xl space-y-4">
+          <ContextualNovaTip context="assessment" />
+          <AssessmentRunner
+            role={selectedRole}
+            questions={sessionQuestions}
+            practicals={sessionPracticals}
+            initialDraft={activeDraft}
+            onSaveDraft={(draft) => onSaveDraft(draft)}
+            onSaveAndExit={(draft) => {
+              onSaveDraft(draft);
+              setViewMode('entry');
+              showToast(
+                'Progress Saved',
+                'Resume your diagnostic assessment anytime from this page.',
+                'info'
+              );
+            }}
+            onSubmitAssessment={handleCompleteAssessment}
+          />
+        </div>
       )}
 
       {/* 8. ASSESSMENT RESULTS DASHBOARD */}

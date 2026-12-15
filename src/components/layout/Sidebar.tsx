@@ -64,6 +64,7 @@ export function Sidebar({
         { to: '/projects', label: 'Project Arena', icon: FolderGit2 },
         { to: '/passport', label: 'Skill Passport', icon: ShieldCheck },
         { to: '/achievements', label: 'Achievements', icon: Award },
+        { to: '/reviewer', label: 'Reviewer Portal', icon: Sparkles },
       ],
     },
     {

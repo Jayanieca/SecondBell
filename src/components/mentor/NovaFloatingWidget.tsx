@@ -1,32 +1,24 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bot,
-  ChevronUp,
   ExternalLink,
   Maximize2,
   Minimize2,
+  Plus,
   RotateCcw,
   Send,
-  Sparkles,
-  Trash2,
+  Square,
   X,
 } from 'lucide-react';
 import { levelsById } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
+import { useNova } from '../../context/NovaConversationContext';
 import { NovaAvatar } from '../artwork/NovaAvatar';
+import { FormattedMessage } from './FormattedMessage';
 import { Button } from '../ui/Button';
 
 interface NovaFloatingWidgetProps {
   user: UserProfile;
-}
-
-interface ChatMessage {
-  id: string;
-  sender: 'nova' | 'user';
-  text: string;
-  timestamp: string;
-  model?: string;
 }
 
 const QUICK_PROMPTS_BY_ROUTE: Record<string, string[]> = {
@@ -63,29 +55,35 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
 
   const [isOpen, setIsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      sender: 'nova',
-      text: `Hello ${user.name || 'Explorer'}! I am NOVA, your AI learning companion. Ask me any technical question, request progressive hints, or explore your career path.`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-  ]);
   const [inputVal, setInputVal] = useState('');
-  const [loading, setLoading] = useState(false);
+
+  const {
+    messages,
+    sendMessage,
+    isGenerating,
+    stopGeneration,
+    retryLastMessage,
+    toggleBookmarkMessage,
+    connectionStatus,
+    statusMessage,
+    createNewConversation,
+  } = useNova();
 
   // Resolve current context level if viewing a quest or arena
   const pathMatch = location.pathname.match(/^\/(quest|arena|boss)\/([A-Z]\d+)$/);
   const activeLevelId = pathMatch ? pathMatch[2] : user.last || 'P1';
   const activeLevel = levelsById[activeLevelId];
 
-  const currentMode = location.pathname.includes('/arena') || location.pathname.includes('/boss')
-    ? 'coding'
-    : location.pathname.includes('/roadmap') || location.pathname.includes('/assessment') || location.pathname.includes('/gaps')
-    ? 'roadmap'
-    : location.pathname.includes('/quest')
-    ? 'learning'
-    : 'default';
+  const currentMode =
+    location.pathname.includes('/arena') || location.pathname.includes('/boss')
+      ? 'coding'
+      : location.pathname.includes('/roadmap') ||
+        location.pathname.includes('/assessment') ||
+        location.pathname.includes('/gaps')
+      ? 'roadmap'
+      : location.pathname.includes('/quest')
+      ? 'learning'
+      : 'default';
 
   const quickPrompts = QUICK_PROMPTS_BY_ROUTE[currentMode] ?? QUICK_PROMPTS_BY_ROUTE.default;
 
@@ -93,69 +91,18 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
     if (isOpen) {
       chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen]);
-
-  const sendNovaQuery = async (queryText: string) => {
-    const trimmed = queryText.trim();
-    if (!trimmed || loading) return;
-
-    const userMsg: ChatMessage = {
-      id: `usr-${Date.now()}`,
-      sender: 'user',
-      text: trimmed,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setInputVal('');
-    setLoading(true);
-
-    try {
-      const res = await fetch('/api/mentor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          levelId: activeLevel?.id ?? 'P1',
-          action: 'custom_question',
-          question: trimmed,
-          role: user.role,
-        }),
-      });
-
-      const payload = (await res.json()) as {
-        configured?: boolean;
-        model?: string;
-        reply?: string;
-        error?: string;
-      };
-
-      const novaReplyText = payload.reply || payload.error || 'Here are the curriculum guidelines and saved hints for this topic.';
-
-      const novaMsg: ChatMessage = {
-        id: `nova-${Date.now()}`,
-        sender: 'nova',
-        text: novaReplyText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        model: payload.model ?? 'gemini-3.5-flash-lite',
-      };
-
-      setMessages((prev) => [...prev, novaMsg]);
-    } catch {
-      const fallbackMsg: ChatMessage = {
-        id: `err-${Date.now()}`,
-        sender: 'nova',
-        text: 'I am currently operating in offline saved-hint mode. Review the lesson notes above or check your connection.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [messages, isOpen, isGenerating]);
 
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
-    void sendNovaQuery(inputVal);
+    if (!inputVal.trim() || isGenerating) return;
+    const textToSend = inputVal;
+    setInputVal('');
+    void sendMessage(textToSend, { levelId: activeLevel?.id, mode: currentMode });
+  };
+
+  const handleQuickPrompt = (qp: string) => {
+    void sendMessage(qp, { levelId: activeLevel?.id, mode: currentMode });
   };
 
   return (
@@ -187,22 +134,34 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
           className={`fixed z-50 flex flex-col border border-[#22D3EE]/35 bg-[#10182B] shadow-2xl transition-all ${
             isFullscreen
               ? 'inset-4 rounded-[22px] sm:inset-10'
-              : 'right-0 bottom-0 w-full sm:right-5 sm:bottom-5 sm:h-[620px] sm:w-[420px] sm:rounded-[20px] rounded-t-[20px]'
+              : 'right-0 bottom-0 w-full sm:right-5 sm:bottom-5 sm:h-[620px] sm:w-[440px] sm:rounded-[20px] rounded-t-[20px]'
           }`}
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-[#A8B3CF]/15 bg-[#080D1A] px-4 py-3 rounded-t-[20px] sm:rounded-t-[20px]">
             <div className="flex items-center gap-2.5">
-              <NovaAvatar size="sm" thinking={loading} />
+              <NovaAvatar size="sm" thinking={isGenerating} />
               <div>
                 <div className="flex items-center gap-1.5 font-[family-name:var(--font-display)] text-sm font-bold text-[#F8FAFC]">
                   NOVA
-                  <span className="rounded-full bg-[#64F4C3]/15 px-2 py-0.5 font-mono text-[10px] text-[#64F4C3]">
-                    Gemini 3.5
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold ${
+                      connectionStatus === 'live'
+                        ? 'bg-[#64F4C3]/15 text-[#64F4C3]'
+                        : connectionStatus === 'fallback'
+                        ? 'bg-[#22D3EE]/15 text-[#22D3EE]'
+                        : 'bg-[#FBBF24]/15 text-[#FBBF24]'
+                    }`}
+                  >
+                    {connectionStatus === 'live'
+                      ? 'Live Gemini'
+                      : connectionStatus === 'fallback'
+                      ? 'Study Advisor'
+                      : 'Offline'}
                   </span>
                 </div>
-                <div className="font-mono text-[10px] text-[#A8B3CF]">
-                  Context: {activeLevel ? `${activeLevel.id} · ${activeLevel.title}` : 'Second Bell'}
+                <div className="font-mono text-[10px] text-[#A8B3CF] truncate max-w-[200px]">
+                  Context: {activeLevel ? `${activeLevel.id} · ${activeLevel.title}` : user.role}
                 </div>
               </div>
             </div>
@@ -210,17 +169,17 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setMessages([messages[0]])}
-                title="Clear conversation"
-                className="rounded-lg p-1.5 text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#F8FAFC]"
+                onClick={() => createNewConversation(activeLevel?.id)}
+                title="Start new conversation"
+                className="rounded-lg p-1.5 text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#64F4C3]"
               >
-                <RotateCcw className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/mentor')}
-                title="Open full AI Mentor page"
-                className="rounded-lg p-1.5 text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#F8FAFC]"
+                title="Open full AI Mentor workshop"
+                className="rounded-lg p-1.5 text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#22D3EE]"
               >
                 <ExternalLink className="h-4 w-4" />
               </button>
@@ -250,29 +209,43 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
                 key={m.id}
                 className={`flex gap-2.5 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
-                {m.sender === 'nova' && <NovaAvatar size="sm" className="mt-1" />}
-                <div
-                  className={`max-w-[82%] rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed ${
-                    m.sender === 'user'
-                      ? 'rounded-tr-none bg-[#22D3EE] text-[#080D1A] font-medium'
-                      : 'rounded-tl-none border border-[#A8B3CF]/20 bg-[#17223B] text-[#F8FAFC]'
-                  }`}
-                >
-                  <div className="whitespace-pre-wrap">{m.text}</div>
+                {m.sender === 'nova' && <NovaAvatar size="sm" className="mt-1 shrink-0" />}
+                <div className="max-w-[85%]">
+                  <FormattedMessage
+                    text={m.text}
+                    sender={m.sender}
+                    model={m.model}
+                    isBookmarked={m.isBookmarked}
+                    onToggleBookmark={() => toggleBookmarkMessage(m.id)}
+                  />
                   <div
-                    className={`mt-1.5 font-mono text-[9px] ${
-                      m.sender === 'user' ? 'text-[#080D1A]/70 text-right' : 'text-[#A8B3CF]'
+                    className={`mt-1 font-mono text-[9px] ${
+                      m.sender === 'user' ? 'text-right text-[#A8B3CF]' : 'text-[#A8B3CF]'
                     }`}
                   >
-                    {m.timestamp} {m.model ? `· ${m.model}` : ''}
+                    {new Date(m.timestamp).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
                   </div>
                 </div>
               </div>
             ))}
-            {loading && (
-              <div className="flex gap-2.5 items-center text-xs text-[#64F4C3] font-mono">
-                <NovaAvatar size="sm" thinking />
-                <span>NOVA is reasoning with Gemini...</span>
+
+            {isGenerating && (
+              <div className="flex items-center justify-between rounded-xl border border-[#22D3EE]/25 bg-[#080D1A] p-3 text-xs text-[#64F4C3]">
+                <div className="flex items-center gap-2">
+                  <NovaAvatar size="sm" thinking />
+                  <span>NOVA is reasoning with Gemini...</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={stopGeneration}
+                  className="flex items-center gap-1 rounded bg-[#EF4444]/20 px-2 py-1 text-[11px] font-semibold text-[#F87171] hover:bg-[#EF4444]/30"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                  <span>Stop</span>
+                </button>
               </div>
             )}
             <div ref={chatEndRef} />
@@ -280,14 +253,14 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
 
           {/* Quick Action Chips */}
           <div className="border-t border-[#A8B3CF]/15 bg-[#080D1A] px-3 py-2">
-            <div className="mb-1.5 font-mono text-[10px] text-[#A8B3CF]">Quick questions:</div>
             <div className="flex flex-wrap gap-1.5">
               {quickPrompts.map((qp, idx) => (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => void sendNovaQuery(qp)}
-                  className="rounded-lg border border-[#A8B3CF]/20 bg-[#17223B]/70 px-2.5 py-1 font-mono text-[10px] text-[#F8FAFC] transition-colors hover:border-[#22D3EE] hover:text-[#64F4C3]"
+                  disabled={isGenerating}
+                  onClick={() => handleQuickPrompt(qp)}
+                  className="rounded-lg border border-[#A8B3CF]/20 bg-[#17223B]/70 px-2.5 py-1 font-mono text-[10px] text-[#F8FAFC] transition-colors hover:border-[#22D3EE] hover:text-[#64F4C3] disabled:opacity-50"
                 >
                   {qp}
                 </button>
@@ -305,17 +278,29 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
               placeholder="Ask NOVA anything about this lesson..."
-              className="flex-1 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 text-xs sm:text-sm text-[#F8FAFC] placeholder:text-[#A8B3CF]/50 focus:border-[#22D3EE] focus:outline-none"
+              className="flex-1 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#A8B3CF]/50 focus:border-[#22D3EE] focus:outline-none"
             />
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={loading || !inputVal.trim()}
-              className="shrink-0"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
+            {isGenerating ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={stopGeneration}
+                className="shrink-0 text-[#EF4444]"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={!inputVal.trim()}
+                className="shrink-0"
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            )}
           </form>
         </div>
       )}

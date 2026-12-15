@@ -8,7 +8,7 @@ interface MobileBottomNavProps {
 
 export function MobileBottomNav({ user }: MobileBottomNavProps) {
   const location = useLocation();
-  if (location.pathname === '/') {
+  if (location.pathname === '/' || location.pathname.startsWith('/character')) {
     return null;
   }
 

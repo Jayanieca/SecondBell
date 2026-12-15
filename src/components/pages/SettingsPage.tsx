@@ -142,7 +142,53 @@ export function SettingsPage({
             <div>
               <div className="font-semibold text-[#F8FAFC]">Reduced Motion</div>
               <div className="text-xs text-[#A8B3CF]">
-                Disables route transitions and hover movement animations.
+                Disables route transitions, hover animations, and travel motion.
+              </div>
+            </div>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#A8B3CF]/15 bg-[#17223B]/50 p-3.5 text-sm">
+            <input
+              type="checkbox"
+              checked={Boolean(user.preferences.instantTravel)}
+              onChange={(e) =>
+                onUpdateUser((prev) => ({
+                  ...prev,
+                  preferences: {
+                    ...prev.preferences,
+                    instantTravel: e.target.checked,
+                  },
+                }))
+              }
+              className="mt-1 shrink-0"
+            />
+            <div>
+              <div className="font-semibold text-[#F8FAFC]">Instant Map Travel</div>
+              <div className="text-xs text-[#A8B3CF]">
+                Jump directly to selected worlds and landmarks without path-walking delays.
+              </div>
+            </div>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#A8B3CF]/15 bg-[#17223B]/50 p-3.5 text-sm">
+            <input
+              type="checkbox"
+              checked={Boolean(user.preferences.lowPerformanceMode)}
+              onChange={(e) =>
+                onUpdateUser((prev) => ({
+                  ...prev,
+                  preferences: {
+                    ...prev.preferences,
+                    lowPerformanceMode: e.target.checked,
+                  },
+                }))
+              }
+              className="mt-1 shrink-0"
+            />
+            <div>
+              <div className="font-semibold text-[#F8FAFC]">Lightweight Map Mode</div>
+              <div className="text-xs text-[#A8B3CF]">
+                Reduces background particles and ambient environmental animations for lower-power devices.
               </div>
             </div>
           </label>

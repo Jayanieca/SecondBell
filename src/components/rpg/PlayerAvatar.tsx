@@ -1,10 +1,16 @@
 import { CHARACTER_ARCHETYPES } from '../../hooks/useUserProfile';
 import type { UserProfile } from '../../types/curriculum';
-import { CharacterPortrait } from '../artwork/CharacterPortrait';
+import {
+  CharacterPortrait,
+  type CharacterAnimationState,
+  type CharacterVariant,
+} from '../artwork/CharacterPortrait';
 
 interface PlayerAvatarProps {
   user: UserProfile;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  variant?: CharacterVariant;
+  animationState?: CharacterAnimationState;
   showBadge?: boolean;
 }
 
@@ -15,12 +21,22 @@ const SIZE_CLASSES = {
   xl: 'h-56 w-56 rounded-[20px]',
 };
 
+const DEFAULT_VARIANT_BY_SIZE: Record<NonNullable<PlayerAvatarProps['size']>, CharacterVariant> = {
+  sm: 'portrait',
+  md: 'half',
+  lg: 'half',
+  xl: 'full',
+};
+
 export function PlayerAvatar({
   user,
   size = 'md',
+  variant,
+  animationState = 'idle',
   showBadge = false,
 }: PlayerAvatarProps) {
   const archetype = CHARACTER_ARCHETYPES[user.type]?.shortName ?? 'Explorer';
+  const resolvedVariant = variant ?? DEFAULT_VARIANT_BY_SIZE[size];
 
   return (
     <div className="relative inline-flex shrink-0 flex-col items-center">
@@ -29,12 +45,15 @@ export function PlayerAvatar({
       >
         <CharacterPortrait
           profile={user}
+          variant={resolvedVariant}
+          animationState={animationState}
+          animated={!user.preferences.reducedMotion}
           className="h-full w-full"
           label={`${user.name} (${archetype})`}
         />
       </div>
       {showBadge && (
-        <span className="mt-2 rounded-lg border border-[#22D3EE]/30 bg-[#17223B] px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#22D3EE]">
+        <span className="mt-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#22D3EE]">
           {archetype}
         </span>
       )}

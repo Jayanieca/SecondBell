@@ -70,13 +70,17 @@ export interface CurriculumData {
 }
 
 export type ProjectStatus =
+  | 'Draft'
   | 'Not Started'
   | 'In Progress'
   | 'Ready for Submission'
   | 'Submitted'
+  | 'Pending Review'
   | 'Under Review'
   | 'Changes Requested'
-  | 'Verified';
+  | 'Resubmitted'
+  | 'Verified'
+  | 'Rejected';
 
 export interface ProjectWorkspaceRecord {
   projectId: string;
@@ -92,8 +96,67 @@ export interface ProjectWorkspaceRecord {
   futurePlans: string;
   rubricScores: Record<string, number>;
   verified: boolean;
+  codeSnippet?: string;
+  supportingLinks?: string[];
+  feedback?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
   submissionDate?: string;
   updatedAt: string;
+}
+
+export interface ProjectSubmission {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  studentUid: string;
+  studentName: string;
+  studentEmail?: string;
+  world?: string;
+  levelId?: string;
+  repoUrl: string;
+  liveUrl?: string;
+  description: string;
+  codeSnippet?: string;
+  testingEvidence: string;
+  supportingLinks?: string[];
+  status: ProjectStatus;
+  rubricScores: Record<string, number>;
+  feedback?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  submissionDate: string;
+  updatedAt: string;
+}
+
+export interface NovaConversation {
+  id: string;
+  title: string;
+  levelId?: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+  isBookmarked?: boolean;
+}
+
+export interface NovaChatMessage {
+  id: string;
+  conversationId: string;
+  sender: 'nova' | 'user';
+  text: string;
+  timestamp: string;
+  model?: string;
+  contextLevelId?: string;
+  isBookmarked?: boolean;
+}
+
+export interface NovaLearningMemory {
+  preferredStyle: 'simple' | 'analogies' | 'rigorous' | 'socratic';
+  programmingLanguage: string;
+  careerObjective: string;
+  revisionTopics: string[];
+  enabled: boolean;
+  lastUpdated: string;
 }
 
 export interface ProjectDraft {
@@ -302,14 +365,62 @@ export interface UserPreferences {
   defaultTimedQuiz: boolean;
   reducedMotion: boolean;
   showWorkedSolutionsWarning: boolean;
+  instantTravel?: boolean;
+  lowPerformanceMode?: boolean;
+  interfaceModeOverride?: 'auto' | 'focus' | 'standard';
+}
+
+export interface OnboardingState {
+  started: boolean;
+  currentStep: number; // 1..5
+  novaWelcomeSeen: boolean;
+  novaWelcomeChoice?: 'assessment' | 'explore';
+  updatedAt: string;
+}
+
+export interface QuizDraft {
+  levelId: string;
+  currentIdx: number;
+  selectedAnswers: Record<number, number>;
+  flagged: Record<number, boolean>;
+  shuffleOptions: boolean;
+  timedMode: boolean;
+  secondsLeft: number;
+  updatedAt: string;
+}
+
+export interface ArenaDraft {
+  key: string; // `${levelId}-${exerciseIdx}` or `boss-${levelId}`
+  code: string;
+  language: string;
+  failureCount?: number;
+  lastError?: string;
+  checklist?: boolean[];
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface MapLocationState {
+  currentWorldIndex: number;
+  currentLevelId: string;
+  lastValidLocation: string;
+  cameraX?: number;
+  cameraY?: number;
+  cameraZoom?: number;
+  preferredView?: 'map' | 'list';
+  novaCompanionMinimised?: boolean;
 }
 
 export interface UserProfile {
+  uid?: string;
+  email?: string;
+  updatedAt?: string;
   playerId: string;
   name: string;
   nickname: string;
   department: string;
   yearOfStudy: string;
+  learningStyle?: string;
   exploringBeforeDeciding: boolean;
   role: string;
   studentBackground: StudentBackground;
@@ -320,26 +431,44 @@ export interface UserProfile {
   faceShape: number;
   eyeStyle: number;
   eyeColour: number;
+  eyebrowStyle?: number;
+  expression?: number;
+  facialHair?: number;
   hair: number;
   style: number;
   outfitStyle: number;
   coat: number;
+  secondaryColor?: number;
+  shoeColor?: number;
+  glowColor?: number;
   shoeStyle: number;
   gear: number;
   glasses: number;
   headphones: number;
+  hat?: number;
   backpack: number;
+  watch?: number;
+  cape?: number;
+  companion?: number;
+  holoDisplay?: number;
+  achievementPin?: number;
   accessory: number;
   wardrobeUnlocked: string[];
+  equippedWardrobeId?: string | null;
+  wardrobeFavourites?: string[];
   created: boolean;
+  onboardingState?: OnboardingState;
   scores: Record<string, number>;
   quizAttempts: Record<string, QuizAttemptRecord[]>;
+  quizDrafts?: Record<string, QuizDraft>;
   practiceDone: Record<string, number[]>;
+  arenaDrafts?: Record<string, ArenaDraft>;
   bossCleared: Record<string, boolean>;
   xpLedger: XpTransaction[];
   arenaSubmissions: Record<string, PracticalSubmission>;
   visitedLessons: string[];
   readingProgress: Record<string, number>;
+  learningSectionProgress?: Record<string, number>;
   bookmarks: string[];
   personalNotes: Record<string, string>;
   lastSection: Record<string, LevelTabId>;
@@ -353,7 +482,10 @@ export interface UserProfile {
   projectSavedIdeas: string[];
   projectShowcasePublic: boolean;
   favouriteAchievements?: string[];
+  dismissedNovaTips?: string[];
+  lastActiveAt?: string;
   preferences: UserPreferences;
+  mapState?: MapLocationState;
   demo: boolean;
   last: string;
 }

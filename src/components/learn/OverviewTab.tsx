@@ -16,6 +16,7 @@ import {
 } from '../../data/loadCurriculum';
 import type { Level, LevelTabId, UserProfile } from '../../types/curriculum';
 import { getQuestStageTarget } from '../../utils/guidedJourney';
+import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
 import { Button } from '../ui/Button';
 
 interface OverviewTabProps {
@@ -35,10 +36,16 @@ export function OverviewTab({
 }: OverviewTabProps) {
   const missing = getMissingPrerequisites(level.id, user);
   const completed = isLevelCompleted(level.id, user);
+  const visited = user.visitedLessons.includes(level.id);
   const quizOk = hasPassedQuiz(level.id, user);
   const practiceOk = hasCompletedPractice(level.id, user);
   const bossOk = Boolean(user.bossCleared[level.id]);
   const stageTarget = getQuestStageTarget(level.id, user);
+  const hasAnyProgress =
+    visited ||
+    Object.hasOwn(user.scores ?? {}, level.id) ||
+    (user.practiceDone[level.id]?.length ?? 0) > 0 ||
+    bossOk;
 
   return (
     <div className="space-y-6">
@@ -73,7 +80,24 @@ export function OverviewTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {onContinueStage && stageTarget.tab && stageTarget.tab !== 'learn' ? (
+            {completed ? (
+              <>
+                <Button variant="secondary" size="lg" onClick={onStartLearning}>
+                  <BookOpen className="h-4 w-4" />
+                  <span>Review Lesson</span>
+                </Button>
+                {onContinueStage && (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => onContinueStage('practice')}
+                  >
+                    <span>Practise Again</span>
+                  </Button>
+                )}
+                <ContinueAdventureButton size="lg" compact />
+              </>
+            ) : onContinueStage && stageTarget.tab && stageTarget.tab !== 'learn' ? (
               <>
                 <Button
                   variant="primary"
@@ -91,7 +115,7 @@ export function OverviewTab({
             ) : (
               <Button variant="primary" size="lg" onClick={onStartLearning}>
                 <BookOpen className="h-4 w-4" />
-                <span>Start Learning</span>
+                <span>{hasAnyProgress ? 'Continue Learning' : 'Begin Learning'}</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             )}

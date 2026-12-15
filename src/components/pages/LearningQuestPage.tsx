@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -30,13 +30,16 @@ import {
 } from '../../data/loadCurriculum';
 import { getWorldSnapshot } from '../../data/worldMetadata';
 import type { LevelTabId, PracticalSubmission, UserProfile } from '../../types/curriculum';
+import { resolveQuestEntryTab } from '../../utils/journeyEngine';
 import { WorldLandscape } from '../artwork/WorldLandscape';
+import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
 import { BossBattleTab } from '../learn/BossBattleTab';
 import { KnowledgeQuestTab } from '../learn/KnowledgeQuestTab';
 import { LearnTab } from '../learn/LearnTab';
 import { OverviewTab } from '../learn/OverviewTab';
 import { PracticeArenaTab } from '../learn/PracticeArenaTab';
 import { ResourcesTab } from '../learn/ResourcesTab';
+import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
 import { XpBar } from '../rpg/XpBar';
 import { Button } from '../ui/Button';
@@ -91,11 +94,32 @@ export function LearningQuestPage({
 
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [weakReviewTopics, setWeakReviewTopics] = useState<string[]>([]);
 
-  const activeTab: LevelTabId = user.lastSection[levelId] ?? 'overview';
+  const entryResolution = useMemo(
+    () => resolveQuestEntryTab(levelId, user),
+    // Resolve once per level navigation so manual tab switches stay stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [levelId]
+  );
+
+  const [activeTab, setActiveTabState] = useState<LevelTabId>(entryResolution.entryTab);
+
+  useEffect(() => {
+    setActiveTabState(entryResolution.entryTab);
+    setWeakReviewTopics([]);
+  }, [entryResolution.entryTab, levelId]);
 
   const setActiveTab = (tab: LevelTabId) => {
+    setActiveTabState(tab);
     if (level) onSetLastSection(level.id, tab);
+  };
+
+  const handleStartLearning = () => {
+    setWeakReviewTopics([]);
+    setLeftCollapsed(true);
+    setRightCollapsed(true);
+    setActiveTab('learn');
   };
 
   useEffect(() => {
@@ -308,7 +332,7 @@ export function LearningQuestPage({
               {levelVerified ? (
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#64F4C3]">
                   <CheckCircle2 className="h-4 w-4" />
-                  Verified Complete
+                  Level Verified & Complete
                 </span>
               ) : missing.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#FBBF24]">
@@ -318,10 +342,38 @@ export function LearningQuestPage({
               ) : null}
             </div>
 
-            <h1 className="mt-2 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
-              {level.title}
-            </h1>
-            <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">{level.objective}</p>
+            <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h1 className="m-0 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
+                  {level.title}
+                </h1>
+                <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">{level.objective}</p>
+              </div>
+              <ContinueAdventureButton size="sm" compact />
+            </div>
+
+            {levelVerified && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#64F4C3]/30 bg-[#0A2220]/60 px-4 py-3 text-xs">
+                <div className="min-w-0">
+                  <strong className="text-[#64F4C3]">Level Verified & Complete</strong>
+                  <span className="ml-2 text-[#A8B3CF]">
+                    +{level.xp} XP credited to your Skill Passport.
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={handleStartLearning}>
+                    <span>Review Lesson</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setActiveTab('practice')}
+                  >
+                    <span>Practise Again</span>
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* Stage flow indicator */}
             <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#A8B3CF]/12 pt-4 text-xs sm:grid-cols-4">
@@ -382,6 +434,10 @@ export function LearningQuestPage({
             })}
           </div>
 
+          {(activeTab === 'learn' || activeTab === 'quiz') && (
+            <ContextualNovaTip context={activeTab} levelId={level.id} />
+          )}
+
           {/* Active Tab Content */}
           <motion.div
             key={`${level.id}-${activeTab}`}
@@ -393,7 +449,7 @@ export function LearningQuestPage({
               <OverviewTab
                 level={level}
                 user={user}
-                onStartLearning={() => setActiveTab('learn')}
+                onStartLearning={handleStartLearning}
                 onContinueStage={(tab) => setActiveTab(tab)}
                 onSelectLevel={(id) => navigate(`/quest/${id}`)}
               />
@@ -411,7 +467,15 @@ export function LearningQuestPage({
                 onToggleBookmark={() => onToggleBookmark(level.id)}
                 onSaveNote={(note) => onSaveNote(level.id, note)}
                 onSetFontSize={onSetFontSize}
-                onProceedToQuiz={() => setActiveTab('quiz')}
+                onProceedToQuiz={() => {
+                  setWeakReviewTopics([]);
+                  setActiveTab('quiz');
+                }}
+                weakReviewTopics={weakReviewTopics}
+                onReturnToQuiz={() => {
+                  setWeakReviewTopics([]);
+                  setActiveTab('quiz');
+                }}
               />
             )}
 
@@ -421,6 +485,10 @@ export function LearningQuestPage({
                 user={user}
                 onRecordScore={(id, score, total) => onRecordScore(id, score, total)}
                 onProceedToPractice={() => setActiveTab('practice')}
+                onReviewWeakTopics={(topics) => {
+                  setWeakReviewTopics(topics);
+                  setActiveTab('learn');
+                }}
               />
             )}
 
@@ -454,7 +522,22 @@ export function LearningQuestPage({
           <aside aria-label="Quest status sidebar" className="space-y-4">
             <div className="sb-card space-y-4 p-5">
               <div className="flex items-center gap-3">
-                <PlayerAvatar user={user} size="md" />
+                <PlayerAvatar
+                  user={user}
+                  size="md"
+                  variant="half"
+                  animationState={
+                    activeTab === 'learn'
+                      ? 'reading'
+                      : activeTab === 'quiz'
+                      ? 'thinking'
+                      : activeTab === 'practice'
+                      ? 'coding'
+                      : activeTab === 'boss'
+                      ? 'bossChallenge'
+                      : 'idle'
+                  }
+                />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold text-[#F8FAFC]">
                     {user.name}

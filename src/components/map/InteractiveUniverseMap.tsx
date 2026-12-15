@@ -1,117 +1,288 @@
 import {
+  forwardRef,
   useCallback,
   useEffect,
-  useMemo,
+  useImperativeHandle,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from 'react';
-import { Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
-import { isLevelCompleted } from '../../data/loadCurriculum';
 import {
-  WORLD_CONNECTIONS,
+  findWorldTravelPolyline,
+  UNIVERSE_HEIGHT,
+  UNIVERSE_WIDTH,
   WORLD_THEMES,
   type WorldProgressSnapshot,
 } from '../../data/worldMetadata';
 import type { UserProfile } from '../../types/curriculum';
-import { PersonGraphic } from '../artwork/CharacterPortrait';
+import {
+  MapExplorerSprite,
+  useCharacterTravel,
+} from './CharacterTravelController';
 import { IsometricWorldIsland } from './IsometricWorldIslands';
+import { UniverseEnvironmentLayers } from './UniverseEnvironmentLayers';
 
-const MAP_WIDTH = 1400;
-const MAP_HEIGHT = 860;
-const MIN_ZOOM = 0.65;
-const MAX_ZOOM = 2.05;
+const MIN_ZOOM = 0.52;
+const MAX_ZOOM = 2.2;
+
+export interface UniverseCameraState {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface InteractiveUniverseMapHandle {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetCamera: () => void;
+  fitCamera: () => void;
+  focusWorld: (worldIndex: number) => void;
+  centreOnPlayer: () => void;
+  travelToWorld: (worldIndex: number, enterOnArrive?: boolean) => void;
+  skipTravel: () => void;
+  cancelTravel: () => void;
+}
 
 interface InteractiveUniverseMapProps {
   user: UserProfile;
   snapshots: WorldProgressSnapshot[];
   selectedWorldIndex: number;
   activePlayerWorldIndex: number;
+  recommendedWorldIndex: number;
   highlightRouteOnly: boolean;
   onSelectWorld: (worldIndex: number) => void;
   onEnterWorld: (worldIndex: number) => void;
+  onArriveWorld?: (worldIndex: number) => void;
+  onTravelStateChange?: (travelling: boolean) => void;
+  onCameraChange?: (camera: UniverseCameraState) => void;
 }
 
-export function InteractiveUniverseMap({
-  user,
-  snapshots,
-  selectedWorldIndex,
-  activePlayerWorldIndex,
-  highlightRouteOnly,
-  onSelectWorld,
-  onEnterWorld,
-}: InteractiveUniverseMapProps) {
+export const InteractiveUniverseMap = forwardRef<
+  InteractiveUniverseMapHandle,
+  InteractiveUniverseMapProps
+>(function InteractiveUniverseMap(
+  {
+    user,
+    snapshots,
+    selectedWorldIndex,
+    activePlayerWorldIndex,
+    recommendedWorldIndex,
+    highlightRouteOnly,
+    onSelectWorld,
+    onEnterWorld,
+    onArriveWorld,
+    onTravelStateChange,
+    onCameraChange,
+  },
+  ref
+) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartZoomRef = useRef<number>(1);
   const didDragRef = useRef<boolean>(false);
 
-  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
+  const reducedMotion = Boolean(user.preferences.reducedMotion);
+  const instantTravel = Boolean(user.preferences.instantTravel || reducedMotion);
+  const lowPerformanceMode = Boolean(user.preferences.lowPerformanceMode);
+
+  const [playerWorldIndex, setPlayerWorldIndex] = useState<number>(activePlayerWorldIndex);
+  const [hoveredWorldIndex, setHoveredWorldIndex] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const stars = useMemo(() => {
-    let seed = 9137;
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647;
-      return seed / 2147483647;
-    };
-    return Array.from({ length: 110 }, (_, idx) => ({
-      x: rand() * MAP_WIDTH,
-      y: rand() * MAP_HEIGHT,
-      r: 0.7 + rand() * 1.5,
-      twinkle: idx % 5 === 0,
-      delay: `${(idx % 6) * 0.55}s`,
-    }));
-  }, []);
-
-  const fitMapToContainer = useCallback(() => {
-    const el = containerRef.current;
-    if (!el) {
-      setCamera({ x: 0, y: 0, zoom: 1 });
-      return;
+  const [camera, setCamera] = useState<UniverseCameraState>(() => {
+    const savedX = user.mapState?.cameraX;
+    const savedY = user.mapState?.cameraY;
+    const savedZoom = user.mapState?.cameraZoom;
+    if (
+      typeof savedX === 'number' &&
+      typeof savedY === 'number' &&
+      typeof savedZoom === 'number' &&
+      Number.isFinite(savedZoom)
+    ) {
+      return {
+        x: savedX,
+        y: savedY,
+        zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, savedZoom)),
+      };
     }
-    const rect = el.getBoundingClientRect();
-    const fitScale = Math.min(rect.width / MAP_WIDTH, rect.height / MAP_HEIGHT);
-    const clampedZoom = Math.max(
-      MIN_ZOOM,
-      Math.min(1.18, fitScale < 0.75 ? 0.92 : 1)
-    );
-    setCamera({ x: 0, y: 0, zoom: clampedZoom });
-  }, []);
+    return { x: 0, y: 0, zoom: 0.72 };
+  });
 
-  useEffect(() => {
-    fitMapToContainer();
-  }, [fitMapToContainer]);
-
-  const clampPan = useCallback((x: number, y: number, zoom: number) => {
-    const maxPanX = 480 * zoom;
-    const maxPanY = 320 * zoom;
+  const clampPan = useCallback((x: number, y: number, zoom: number): UniverseCameraState => {
+    const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+    const maxPanX = Math.max(260, 760 * z);
+    const maxPanY = Math.max(190, 500 * z);
     return {
       x: Math.max(-maxPanX, Math.min(maxPanX, x)),
       y: Math.max(-maxPanY, Math.min(maxPanY, y)),
-      zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)),
+      zoom: Number(z.toFixed(3)),
     };
   }, []);
 
-  const zoomBy = (delta: number) => {
-    setCamera((prev) => clampPan(prev.x, prev.y, prev.zoom + delta));
-  };
+  const fitCamera = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) {
+      setCamera({ x: 0, y: 0, zoom: 0.78 });
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const fitScale = Math.min(rect.width / UNIVERSE_WIDTH, rect.height / UNIVERSE_HEIGHT);
+    const targetZoom = Math.max(MIN_ZOOM, Math.min(1.12, fitScale * 1.15));
+    setCamera({ x: 0, y: 0, zoom: Number(targetZoom.toFixed(3)) });
+  }, []);
 
-  const resetCamera = () => {
-    setCamera({ x: 0, y: 0, zoom: 1 });
-  };
+  // Only fit automatically on initial mount when there is no saved camera
+  const didInitialFitRef = useRef(typeof user.mapState?.cameraZoom === 'number');
+  useEffect(() => {
+    if (!didInitialFitRef.current) {
+      didInitialFitRef.current = true;
+      fitCamera();
+    }
+  }, [fitCamera]);
 
-  const focusWorld = (worldIndex: number) => {
-    const coords = WORLD_THEMES[worldIndex]?.coords;
-    if (!coords) return;
-    const offsetX = (MAP_WIDTH / 2 - coords.x) * 0.55;
-    const offsetY = (MAP_HEIGHT / 2 - coords.y) * 0.55;
-    setCamera((prev) => clampPan(offsetX, offsetY, Math.max(prev.zoom, 1.05)));
-    onSelectWorld(worldIndex);
-  };
+  useEffect(() => {
+    onCameraChange?.(camera);
+  }, [camera, onCameraChange]);
+
+  const focusWorld = useCallback(
+    (worldIndex: number, minZoom = 0.94) => {
+      const coords = WORLD_THEMES[worldIndex]?.coords;
+      if (!coords) return;
+      const el = containerRef.current;
+      const rect = el?.getBoundingClientRect();
+      const baseScale = rect
+        ? Math.min(rect.width / UNIVERSE_WIDTH, rect.height / UNIVERSE_HEIGHT)
+        : 0.6;
+      setCamera((prev) => {
+        const nextZoom = Math.max(prev.zoom, minZoom);
+        const factor = Math.max(0.45, baseScale * nextZoom);
+        const offsetX = (UNIVERSE_WIDTH / 2 - coords.x) * factor * 0.72;
+        const offsetY = (UNIVERSE_HEIGHT / 2 - coords.y) * factor * 0.72;
+        return clampPan(offsetX, offsetY, nextZoom);
+      });
+    },
+    [clampPan]
+  );
+
+  const initialAnchor =
+    WORLD_THEMES[activePlayerWorldIndex]?.characterAnchor ?? WORLD_THEMES[0].characterAnchor;
+
+  const {
+    position: explorerPos,
+    movementState,
+    facingLeft,
+    activePath,
+    isTravelling,
+    travelAlong,
+    skipTravel,
+    cancelTravel,
+    snapTo,
+  } = useCharacterTravel({
+    initialPosition: initialAnchor,
+    instantTravel,
+    onPositionStep: useCallback(
+      (pt: { x: number; y: number }) => {
+        const el = containerRef.current;
+        const rect = el?.getBoundingClientRect();
+        const baseScale = rect
+          ? Math.min(rect.width / UNIVERSE_WIDTH, rect.height / UNIVERSE_HEIGHT)
+          : 0.6;
+        setCamera((prev) => {
+          const factor = Math.max(0.45, baseScale * prev.zoom);
+          const targetX = (UNIVERSE_WIDTH / 2 - pt.x) * factor * 0.55;
+          const targetY = (UNIVERSE_HEIGHT / 2 - pt.y) * factor * 0.55;
+          return clampPan(
+            prev.x + (targetX - prev.x) * 0.14,
+            prev.y + (targetY - prev.y) * 0.14,
+            prev.zoom
+          );
+        });
+      },
+      [clampPan]
+    ),
+  });
+
+  useEffect(() => {
+    onTravelStateChange?.(isTravelling);
+  }, [isTravelling, onTravelStateChange]);
+
+  useEffect(() => {
+    if (!isTravelling && activePlayerWorldIndex !== playerWorldIndex) {
+      setPlayerWorldIndex(activePlayerWorldIndex);
+      const targetAnchor =
+        WORLD_THEMES[activePlayerWorldIndex]?.characterAnchor ?? WORLD_THEMES[0].characterAnchor;
+      snapTo(targetAnchor);
+    }
+  }, [activePlayerWorldIndex, isTravelling, playerWorldIndex, snapTo]);
+
+  const travelToWorld = useCallback(
+    (worldIndex: number, enterOnArrive = false) => {
+      const snap = snapshots[worldIndex];
+      onSelectWorld(worldIndex);
+
+      if (snap?.state === 'locked') {
+        focusWorld(worldIndex, 0.96);
+        if (enterOnArrive) {
+          onEnterWorld(worldIndex);
+        }
+        return;
+      }
+
+      if (playerWorldIndex === worldIndex && !isTravelling) {
+        focusWorld(worldIndex, 0.96);
+        if (enterOnArrive) {
+          onEnterWorld(worldIndex);
+        }
+        return;
+      }
+
+      const polyline = findWorldTravelPolyline(playerWorldIndex, worldIndex);
+      travelAlong(polyline, {
+        usePortalFinish: enterOnArrive,
+        celebrateOnArrive: !enterOnArrive,
+        onArrive: () => {
+          setPlayerWorldIndex(worldIndex);
+          onArriveWorld?.(worldIndex);
+          if (enterOnArrive) {
+            onEnterWorld(worldIndex);
+          }
+        },
+      });
+    },
+    [
+      focusWorld,
+      isTravelling,
+      onArriveWorld,
+      onEnterWorld,
+      onSelectWorld,
+      playerWorldIndex,
+      snapshots,
+      travelAlong,
+    ]
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      zoomIn: () => setCamera((prev) => clampPan(prev.x, prev.y, prev.zoom + 0.22)),
+      zoomOut: () => setCamera((prev) => clampPan(prev.x, prev.y, prev.zoom - 0.22)),
+      resetCamera: () => setCamera({ x: 0, y: 0, zoom: 0.82 }),
+      fitCamera,
+      focusWorld: (idx: number) => focusWorld(idx, 0.96),
+      centreOnPlayer: () => {
+        focusWorld(playerWorldIndex, 0.98);
+        onSelectWorld(playerWorldIndex);
+      },
+      travelToWorld,
+      skipTravel,
+      cancelTravel,
+    }),
+    [cancelTravel, clampPan, fitCamera, focusWorld, onSelectWorld, playerWorldIndex, skipTravel, travelToWorld]
+  );
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -136,7 +307,7 @@ export function InteractiveUniverseMap({
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointersRef.current.size === 1) {
-      if (Math.hypot(dx, dy) > 2) didDragRef.current = true;
+      if (Math.hypot(dx, dy) > 3) didDragRef.current = true;
       setCamera((prev) => clampPan(prev.x + dx, prev.y + dy, prev.zoom));
     } else if (pointersRef.current.size === 2 && pinchStartDistRef.current) {
       const pts = [...pointersRef.current.values()];
@@ -160,7 +331,7 @@ export function InteractiveUniverseMap({
 
   const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 0.12 : -0.12;
+    const factor = e.deltaY < 0 ? 0.14 : -0.14;
     setCamera((prev) => clampPan(prev.x, prev.y, prev.zoom + factor));
   };
 
@@ -170,19 +341,22 @@ export function InteractiveUniverseMap({
   ) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (selectedWorldIndex === worldIndex) {
-        onEnterWorld(worldIndex);
-      } else {
-        onSelectWorld(worldIndex);
-      }
+      travelToWorld(worldIndex, selectedWorldIndex === worldIndex);
     } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault();
-      onSelectWorld((worldIndex + 1) % WORLD_THEMES.length);
+      const next = (worldIndex + 1) % WORLD_THEMES.length;
+      onSelectWorld(next);
+      focusWorld(next, 0.9);
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
-      onSelectWorld((worldIndex - 1 + WORLD_THEMES.length) % WORLD_THEMES.length);
+      const prev = (worldIndex - 1 + WORLD_THEMES.length) % WORLD_THEMES.length;
+      onSelectWorld(prev);
+      focusWorld(prev, 0.9);
     }
   };
+
+  const hoveredTheme = hoveredWorldIndex !== null ? WORLD_THEMES[hoveredWorldIndex] : null;
+  const hoveredSnap = hoveredWorldIndex !== null ? snapshots[hoveredWorldIndex] : null;
 
   return (
     <div
@@ -193,203 +367,73 @@ export function InteractiveUniverseMap({
       onPointerCancel={handlePointerUp}
       onWheel={handleWheel}
       style={{ touchAction: 'none' }}
-      className={`relative h-[500px] w-full select-none overflow-hidden rounded-[20px] border border-[#A8B3CF]/20 bg-[radial-gradient(ellipse_at_50%_40%,#1A274A_0%,#0C1326_55%,#070B16_100%)] shadow-2xl sm:h-[600px] lg:h-[660px] ${
+      className={`relative h-full w-full select-none overflow-hidden bg-[#050814] ${
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
-      aria-label="Interactive isometric world atlas. Drag to pan, scroll or pinch to zoom, or select any world island."
+      aria-label="Interactive panoramic six-world atlas. Drag to pan, scroll or pinch to zoom, select any world to travel or explore."
     >
-      {/* Top-Left Legend */}
-      <div className="pointer-events-none absolute top-3 left-3 z-20 hidden flex-wrap items-center gap-3 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A]/80 px-3 py-2 text-[11px] text-[#A8B3CF] backdrop-blur-md sm:flex">
-        <span className="font-semibold text-[#F8FAFC]">Drag to pan</span>
-        <span aria-hidden="true">·</span>
-        <span>Scroll / pinch to zoom</span>
-        <span aria-hidden="true">·</span>
-        <span className="text-[#64F4C3]">Dashed ring = active career route</span>
-      </div>
-
-      {/* Top-Right Map Controls */}
-      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A]/85 p-1.5 backdrop-blur-md">
-        <button
-          type="button"
-          onClick={() => zoomBy(0.2)}
-          aria-label="Zoom in"
-          title="Zoom in"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#F8FAFC] hover:bg-[#17223B] hover:text-[#64F4C3]"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-        <span className="min-w-[44px] text-center font-mono text-[11px] tabular-nums text-[#A8B3CF]">
-          {Math.round(camera.zoom * 100)}%
-        </span>
-        <button
-          type="button"
-          onClick={() => zoomBy(-0.2)}
-          aria-label="Zoom out"
-          title="Zoom out"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#F8FAFC] hover:bg-[#17223B] hover:text-[#64F4C3]"
-        >
-          <Minus className="h-4 w-4" />
-        </button>
-        <div className="h-4 w-px bg-[#A8B3CF]/20" aria-hidden="true" />
-        <button
-          type="button"
-          onClick={fitMapToContainer}
-          title="Fit map to screen"
-          className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#F8FAFC] hover:bg-[#17223B] hover:text-[#22D3EE]"
-        >
-          <Maximize2 className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Fit</span>
-        </button>
-        <button
-          type="button"
-          onClick={resetCamera}
-          title="Reset camera"
-          className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#F8FAFC] hover:bg-[#17223B] hover:text-[#22D3EE]"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Reset</span>
-        </button>
-      </div>
-
       {/* Transformed Spatial SVG Universe */}
       <div
-        className="h-full w-full origin-center transition-transform duration-75 ease-out"
+        className={`h-full w-full origin-center ${
+          isDragging || reducedMotion
+            ? 'transition-none'
+            : 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+        }`}
         style={{
           transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`,
         }}
       >
         <svg
-          viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+          viewBox={`0 0 ${UNIVERSE_WIDTH} ${UNIVERSE_HEIGHT}`}
           className="h-full w-full overflow-visible"
           preserveAspectRatio="xMidYMid meet"
         >
-          <defs>
-            <radialGradient id="nebula-emerald" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#10B981" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="nebula-violet" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="nebula-gold" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#FBBF24" stopOpacity="0" />
-            </radialGradient>
-          </defs>
+          <UniverseEnvironmentLayers
+            user={user}
+            snapshots={snapshots}
+            highlightRouteOnly={highlightRouteOnly}
+            recommendedWorldIndex={recommendedWorldIndex}
+            activeTravelPath={activePath}
+            lowPerformanceMode={lowPerformanceMode}
+            reducedMotion={reducedMotion}
+          />
 
-          {/* Atmospheric Nebulas */}
-          <ellipse cx="260" cy="480" rx="280" ry="180" fill="url(#nebula-emerald)" />
-          <ellipse cx="1040" cy="220" rx="300" ry="190" fill="url(#nebula-violet)" />
-          <ellipse cx="1140" cy="540" rx="260" ry="170" fill="url(#nebula-gold)" />
-
-          {/* Deep Space Stars */}
-          <g aria-hidden="true">
-            {stars.map((s, idx) => (
-              <circle
-                key={idx}
-                cx={s.x}
-                cy={s.y}
-                r={s.r}
-                fill="#F8FAFC"
-                className={s.twinkle ? 'sb-twinkle' : undefined}
-                style={s.twinkle ? { animationDelay: s.delay } : { opacity: 0.45 }}
-              />
-            ))}
-          </g>
-
-          {/* Drifting Atmospheric Clouds */}
-          <g className="sb-cloud-drift" opacity="0.12" aria-hidden="true">
-            <ellipse cx="320" cy="340" rx="140" ry="24" fill="#94A3B8" />
-            <ellipse cx="870" cy="410" rx="170" ry="26" fill="#94A3B8" />
-            <ellipse cx="640" cy="145" rx="150" ry="22" fill="#BAE6FD" />
-          </g>
-
-          {/* Glowing Pathways, Bridges & Portals between Worlds */}
-          <g aria-hidden="true">
-            {WORLD_CONNECTIONS.map((conn) => {
-              const fromTheme = WORLD_THEMES[conn.from];
-              const toTheme = WORLD_THEMES[conn.to];
-              if (!fromTheme || !toTheme) return null;
-
-              const midX = (fromTheme.coords.x + toTheme.coords.x) / 2;
-              const midY = (fromTheme.coords.y + toTheme.coords.y) / 2 - 44;
-              const pathD = `M ${fromTheme.coords.x} ${fromTheme.coords.y} Q ${midX} ${midY} ${toTheme.coords.x} ${toTheme.coords.y}`;
-
-              const reqMet =
-                conn.requiredIds.length === 0 ||
-                conn.requiredIds.some((reqId) => isLevelCompleted(reqId, user));
-
-              const fromRoute = snapshots[conn.from]?.isOnCareerRoute;
-              const toRoute = snapshots[conn.to]?.isOnCareerRoute;
-              const dimmed = highlightRouteOnly && !(fromRoute && toRoute);
-
-              return (
-                <g key={`${conn.from}-${conn.to}`} opacity={dimmed ? 0.22 : 1}>
-                  {/* Outer glow beam */}
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke={reqMet ? '#22D3EE' : '#475569'}
-                    strokeWidth={reqMet ? 7 : 3}
-                    strokeOpacity={reqMet ? 0.16 : 0.2}
-                    strokeLinecap="round"
-                  />
-                  {/* Animated flowing energy line */}
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke={reqMet ? '#64F4C3' : '#64748B'}
-                    strokeWidth={reqMet ? 2.6 : 1.6}
-                    strokeDasharray={reqMet ? '10 8' : '5 8'}
-                    className={reqMet ? 'sb-path-flow' : undefined}
-                  />
-                  {/* Mid-path portal glyph */}
-                  <circle
-                    cx={midX}
-                    cy={midY + 22}
-                    r={reqMet ? 5 : 3.5}
-                    fill={reqMet ? '#64F4C3' : '#334155'}
-                    stroke="#080D1A"
-                    strokeWidth="1.5"
-                  />
-                </g>
-              );
-            })}
-          </g>
-
-          {/* Six Floating Isometric Worlds */}
+          {/* Six Connected Learning Regions */}
           {WORLD_THEMES.map((theme, idx) => {
             const snap = snapshots[idx];
             if (!snap) return null;
             const isSelected = selectedWorldIndex === idx;
-            const isPlayerHere = activePlayerWorldIndex === idx;
-            const dimmed = highlightRouteOnly && !snap.isOnCareerRoute;
+            const isRecommended = recommendedWorldIndex === idx;
+            const dimmed =
+              (highlightRouteOnly && !snap.isOnCareerRoute) ||
+              (hoveredWorldIndex !== null && hoveredWorldIndex !== idx && !isSelected);
 
             const pct =
               snap.totalLevels > 0
                 ? Math.round((snap.completedLevels / snap.totalLevels) * 100)
                 : 0;
-            const ringCircumference = 2 * Math.PI * 14;
+            const ringCircumference = 2 * Math.PI * 15;
             const ringOffset = ringCircumference * (1 - pct / 100);
 
             return (
               <g
                 key={theme.name}
-                transform={`translate(${theme.coords.x} ${theme.coords.y})`}
+                transform={`translate(${theme.coords.x} ${theme.coords.y}) scale(${isSelected ? 1.04 : 1})`}
                 role="button"
                 tabIndex={0}
-                aria-label={`${theme.name}, ${snap.state.replace('_', ' ')}, ${snap.completedLevels} of ${snap.totalLevels} levels completed`}
+                aria-label={`${theme.name}, ${snap.state.replace('_', ' ')}, ${snap.completedLevels} of ${snap.totalLevels} levels completed, ${snap.totalXp} XP`}
+                onPointerEnter={() => setHoveredWorldIndex(idx)}
+                onPointerLeave={() => setHoveredWorldIndex((prev) => (prev === idx ? null : prev))}
                 onClick={() => {
                   if (didDragRef.current) return;
-                  onSelectWorld(idx);
+                  travelToWorld(idx, playerWorldIndex === idx && selectedWorldIndex === idx);
                 }}
                 onDoubleClick={() => {
                   if (didDragRef.current) return;
-                  onEnterWorld(idx);
+                  travelToWorld(idx, true);
                 }}
                 onKeyDown={(e) => handleIslandKeyDown(e, idx)}
-                style={{ opacity: dimmed ? 0.35 : 1 }}
+                style={{ opacity: dimmed ? 0.48 : 1 }}
                 className="cursor-pointer outline-none transition-opacity duration-200 focus-visible:opacity-100"
               >
                 <IsometricWorldIsland
@@ -397,53 +441,32 @@ export function InteractiveUniverseMap({
                   state={snap.state}
                   selected={isSelected}
                   onCareerRoute={snap.isOnCareerRoute}
+                  isRecommended={isRecommended}
+                  isOptionalForCareer={snap.isOptionalForCareer}
+                  lowPerformanceMode={lowPerformanceMode}
+                  reducedMotion={reducedMotion}
                 />
 
-                {/* Player Character positioned on the Active World */}
-                {isPlayerHere && (
-                  <g transform="translate(-32 -44)">
-                    <ellipse
-                      cx="32"
-                      cy="74"
-                      rx="22"
-                      ry="6"
-                      fill="#64F4C3"
-                      opacity="0.38"
-                    />
-                    <g transform="scale(0.64)">
-                      <PersonGraphic profile={user} />
-                    </g>
-                  </g>
-                )}
-
-                {/* Island Nameplate & Progress Ring below cliff */}
-                <g transform="translate(0 132)">
+                {/* Region Nameplate & Dual-Coded Progress Ring */}
+                <g transform="translate(0 152)">
                   <rect
-                    x="-110"
-                    y="-22"
-                    width="220"
-                    height="48"
+                    x="-124"
+                    y="-24"
+                    width="248"
+                    height="52"
                     rx="12"
-                    fill="#080D1A"
-                    fillOpacity="0.92"
-                    stroke={isSelected ? theme.palette.primary : '#334155'}
-                    strokeWidth={isSelected ? 2 : 1.2}
+                    fill="#070C18"
+                    fillOpacity="0.93"
+                    stroke={isSelected ? theme.palette.primary : isRecommended ? '#FBBF24' : '#334155'}
+                    strokeWidth={isSelected || isRecommended ? 2 : 1.2}
                   />
 
-                  {/* Progress Ring on Left of Nameplate */}
-                  <g transform="translate(-82 2)">
+                  <g transform="translate(-94 2)">
+                    <circle cx="0" cy="0" r="15" fill="#10182B" stroke="#1E293B" strokeWidth="3.2" />
                     <circle
                       cx="0"
                       cy="0"
-                      r="14"
-                      fill="#10182B"
-                      stroke="#1E293B"
-                      strokeWidth="3"
-                    />
-                    <circle
-                      cx="0"
-                      cy="0"
-                      r="14"
+                      r="15"
                       fill="none"
                       stroke={
                         snap.state === 'completed'
@@ -452,7 +475,7 @@ export function InteractiveUniverseMap({
                           ? '#64748B'
                           : theme.palette.primary
                       }
-                      strokeWidth="3"
+                      strokeWidth="3.2"
                       strokeDasharray={ringCircumference}
                       strokeDashoffset={ringOffset}
                       transform="rotate(-90)"
@@ -463,7 +486,7 @@ export function InteractiveUniverseMap({
                       y="3.5"
                       textAnchor="middle"
                       fill="#F8FAFC"
-                      fontSize="9"
+                      fontSize="9.5"
                       fontFamily="monospace"
                       fontWeight="700"
                     >
@@ -471,20 +494,19 @@ export function InteractiveUniverseMap({
                     </text>
                   </g>
 
-                  {/* World Title & XP/Status Subtitle */}
                   <text
-                    x="-58"
-                    y="-2"
+                    x="-68"
+                    y="-3"
                     fill="#F8FAFC"
-                    fontSize="12.5"
+                    fontSize="13.5"
                     fontWeight="700"
-                    fontFamily="Space Grotesk, sans-serif"
+                    fontFamily="Outfit, Plus Jakarta Sans, sans-serif"
                   >
                     {theme.name}
                   </text>
                   <text
-                    x="-58"
-                    y="15"
+                    x="-68"
+                    y="16"
                     fill={
                       snap.state === 'completed'
                         ? '#FBBF24'
@@ -494,69 +516,64 @@ export function InteractiveUniverseMap({
                         ? '#7DD3FC'
                         : '#94A3B8'
                     }
-                    fontSize="10"
-                    fontFamily="monospace"
+                    fontSize="10.5"
+                    fontFamily="JetBrains Mono, monospace"
                   >
                     {snap.state === 'completed'
-                      ? `Completed · ${snap.totalXp.toLocaleString()} XP`
+                      ? `Mastered · ${snap.totalXp.toLocaleString()} XP`
                       : snap.state === 'in_progress'
-                      ? `In progress · ${snap.totalXp.toLocaleString()} XP`
+                      ? `In progress · ${snap.earnedXp}/${snap.totalXp} XP`
                       : snap.state === 'available'
-                      ? `Available · ${snap.totalXp.toLocaleString()} XP`
+                      ? snap.isOptionalForCareer
+                        ? `Optional track · ${snap.totalXp.toLocaleString()} XP`
+                        : `Available · ${snap.totalXp.toLocaleString()} XP`
                       : `Locked · Needs ${snap.missingPrerequisites.slice(0, 2).join(', ')}`}
                   </text>
                 </g>
               </g>
             );
           })}
+
+          {/* Animated Explorer Character & NOVA Companion Sprite */}
+          <MapExplorerSprite
+            user={user}
+            position={explorerPos}
+            movementState={movementState}
+            facingLeft={facingLeft}
+            scale={0.78}
+            accentColor={WORLD_THEMES[playerWorldIndex]?.palette.primary ?? '#64F4C3'}
+            showNovaCompanion
+            lowPerformanceMode={lowPerformanceMode}
+            reducedMotion={reducedMotion}
+          />
         </svg>
       </div>
 
-      {/* Bottom-Left Interactive Minimap */}
-      <div className="absolute bottom-3 left-3 z-20 hidden rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A]/85 p-2 backdrop-blur-md md:block">
-        <div className="mb-1 flex items-center justify-between text-[10px] font-mono text-[#A8B3CF]">
-          <span>MINIMAP</span>
-          <span>6 WORLDS</span>
+      {/* Subtle Hover Region Preview Card (Non-blocking corner overlay) */}
+      {hoveredTheme && hoveredSnap && !isTravelling && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-20 left-1/2 z-20 hidden -translate-x-1/2 rounded-xl border border-[#A8B3CF]/25 bg-[#070C18]/90 px-4 py-2 text-xs shadow-xl backdrop-blur-md md:block"
+        >
+          <span className="font-semibold text-[#F8FAFC]">{hoveredTheme.name}</span>
+          <span className="mx-2 text-[#64748B]">·</span>
+          <span className="font-mono text-[#64F4C3]">
+            {hoveredSnap.completedLevels}/{hoveredSnap.totalLevels} levels
+          </span>
+          <span className="mx-2 text-[#64748B]">·</span>
+          <span className="font-mono text-[#FBBF24]">
+            {hoveredSnap.totalXp.toLocaleString()} XP
+          </span>
+          <span className="mx-2 text-[#64748B]">·</span>
+          <span className="text-[#A8B3CF]">
+            {hoveredSnap.state === 'locked'
+              ? `Requires ${hoveredSnap.missingPrerequisites.join(', ')} (Preview available)`
+              : playerWorldIndex === hoveredWorldIndex
+              ? 'Click again or double-click to enter world'
+              : 'Click to travel here'}
+          </span>
         </div>
-        <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} className="h-[88px] w-[144px] rounded-lg bg-[#0E1629]">
-          {WORLD_CONNECTIONS.map((conn) => {
-            const a = WORLD_THEMES[conn.from]?.coords;
-            const b = WORLD_THEMES[conn.to]?.coords;
-            if (!a || !b) return null;
-            return (
-              <line
-                key={`mm-${conn.from}-${conn.to}`}
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                stroke="#334155"
-                strokeWidth="10"
-              />
-            );
-          })}
-          {WORLD_THEMES.map((theme, idx) => {
-            const snap = snapshots[idx];
-            const active = selectedWorldIndex === idx;
-            return (
-              <g
-                key={`mm-node-${idx}`}
-                onClick={() => focusWorld(idx)}
-                className="cursor-pointer"
-              >
-                <circle
-                  cx={theme.coords.x}
-                  cy={theme.coords.y}
-                  r={active ? 54 : 38}
-                  fill={snap?.state === 'locked' ? '#64748B' : theme.palette.primary}
-                  stroke="#F8FAFC"
-                  strokeWidth={active ? 18 : 8}
-                />
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+      )}
     </div>
   );
-}
+});

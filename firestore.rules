@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isReviewer() {
+      return isSignedIn() && exists(/databases/$(database)/documents/reviewers/$(request.auth.uid));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid']) &&
+             data.uid is string &&
+             data.uid.size() <= 128 &&
+             (!data.keys().has('name') || (data.name is string && data.name.size() <= 100)) &&
+             (!data.keys().has('email') || (data.email is string && data.email.size() <= 254));
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reviewer roster: read by signed-in users, writable only by admin/console
+    match /reviewers/{userId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // User profile and private subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data) && request.resource.data.uid == userId;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data) && request.resource.data.uid == userId && request.resource.data.uid == resource.data.uid;
+      allow delete: if isOwner(userId);
+
+      match /mentorConversations/{conversationId} {
+        allow read, write: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow read, write: if isOwner(userId) && isValidId(messageId);
+        }
+      }
+
+      match /learningMemory/{docId} {
+        allow read, write: if isOwner(userId) && isValidId(docId);
+      }
+    }
+
+    // Top-level project submissions
+    match /submissions/{submissionId} {
+      allow get: if isSignedIn() && (resource.data.studentUid == request.auth.uid || isReviewer());
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && 
+                      isValidId(submissionId) && 
+                      request.resource.data.studentUid == request.auth.uid &&
+                      request.resource.data.status in ['Draft', 'Submitted', 'Pending Review'];
+      allow update: if isReviewer() || 
+                      (isSignedIn() && 
+                       resource.data.studentUid == request.auth.uid && 
+                       resource.data.status != 'Verified' && 
+                       request.resource.data.studentUid == request.auth.uid &&
+                       request.resource.data.status in ['Draft', 'Submitted', 'Pending Review', 'Resubmitted']);
+      allow delete: if isReviewer() || (isSignedIn() && resource.data.studentUid == request.auth.uid && resource.data.status == 'Draft');
+    }
+  }
+}

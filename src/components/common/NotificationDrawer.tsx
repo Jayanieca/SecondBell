@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Bell, CheckCircle2, Sparkles, Trophy, Flame, X } from 'lucide-react';
 import type { UserProfile } from '../../types/curriculum';
 import { getEarnedXp, isLevelCompleted, levels } from '../../data/loadCurriculum';
+import { PlayerAvatar } from '../rpg/PlayerAvatar';
 
 interface NotificationDrawerProps {
   user: UserProfile;
@@ -100,9 +101,18 @@ export function NotificationDrawer({ user }: NotificationDrawerProps) {
               const Icon = n.icon;
               return (
                 <div key={n.id} className="flex gap-3 rounded-xl border border-[#A8B3CF]/15 bg-[#141E33] p-3">
-                  <div className={`mt-0.5 shrink-0 ${n.color}`}>
-                    <Icon className="h-4 w-4" />
-                  </div>
+                  {n.id === 'character' ? (
+                    <PlayerAvatar
+                      user={user}
+                      size="sm"
+                      variant="portrait"
+                      animationState="achievementReceived"
+                    />
+                  ) : (
+                    <div className={`mt-0.5 shrink-0 ${n.color}`}>
+                      <Icon className="h-4 w-4" />
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-semibold text-[#F8FAFC]">{n.title}</span>

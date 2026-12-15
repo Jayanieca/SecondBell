@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   isLevelCompleted,
   levels,
@@ -6,82 +6,141 @@ import {
   roles,
 } from '../data/loadCurriculum';
 import type {
+  ArenaDraft,
   DiagnosticAttemptRecord,
   DiagnosticDraft,
   DiagnosticStatus,
   LevelTabId,
+  OnboardingState,
   PracticalSubmission,
   ProjectDraft,
   ProjectWorkspaceRecord,
   QuizAttemptRecord,
+  QuizDraft,
   RoadmapConfig,
   StudentBackground,
   UserPreferences,
   UserProfile,
   XpTransaction,
 } from '../types/curriculum';
+import {
+  auth,
+  db,
+  doc,
+  getDoc,
+  setDoc,
+  onAuthStateChanged,
+  signOut,
+} from '../utils/firebase';
 
 const STORAGE_KEY = 'secondbell.platform.v2';
 const LEGACY_KEY = 'secondbell.design.v1';
+const getUserKey = (uid: string) => `secondbell.user.${uid}`;
+
+export type CloudSyncStatus = 'synced' | 'saving' | 'offline' | 'guest';
 
 export const CHARACTER_ARCHETYPES = [
   {
     id: 0,
     name: 'THE EXPLORER',
     shortName: 'Explorer',
-    tagline: 'Curious, adventurous and adaptable.',
-    visualDesc: 'Adventurer outfit, trail backpack, sturdy boots and glowing compass.',
+    tagline: 'Curious, adaptable and adventurous.',
+    personality: 'Curious, adaptable and adventurous.',
+    visualDesc:
+      'Adventure jacket, utility belt, exploration backpack, hiking boots, wrist device and glowing compass with emerald, warm leather and gold accents.',
+    idleFlavor: 'Gentle breathing, horizon scanning and compass calibration.',
+    accent: '#64F4C3',
+    secondaryAccent: '#D97706',
     preset: {
       type: 0,
       outfitStyle: 0,
+      coat: 0,
+      secondaryColor: 5,
+      shoeColor: 2,
+      glowColor: 0,
       backpack: 1,
       shoeStyle: 0,
       accessory: 1,
       headphones: 0,
+      watch: 1,
+      cape: 0,
+      companion: 0,
+      holoDisplay: 0,
     },
   },
   {
     id: 1,
     name: 'THE CODER',
     shortName: 'Coder',
-    tagline: 'Logical, creative and analytical.',
+    tagline: 'Creative, analytical and logical.',
+    personality: 'Creative, analytical and logical.',
     visualDesc:
-      'Futuristic hoodie, studio headphones, tech pack and holographic wrist motif.',
+      'Futuristic oversized tech hoodie, layered streetwear, studio headphones, LED sneakers, digital wristband and floating holographic coding interface.',
+    idleFlavor: 'Relaxed breathing, subtle hand gestures and holographic display pulses.',
+    accent: '#22D3EE',
+    secondaryAccent: '#8B5CF6',
     preset: {
       type: 1,
       outfitStyle: 1,
+      coat: 3,
+      secondaryColor: 1,
+      shoeColor: 4,
+      glowColor: 1,
       backpack: 2,
       shoeStyle: 1,
       accessory: 2,
       headphones: 1,
+      watch: 1,
+      cape: 0,
+      companion: 0,
+      holoDisplay: 1,
     },
   },
   {
     id: 2,
     name: 'THE CYBER KNIGHT',
     shortName: 'Cyber Knight',
-    tagline: 'Strategic, determined and disciplined.',
+    tagline: 'Determined, strategic and disciplined.',
+    personality: 'Determined, strategic and disciplined.',
     visualDesc:
-      'Futuristic protective armour, illuminated patterns, greaves and digital cape.',
+      'Futuristic protective armour, metallic plating, glowing circuit seams, digital shield, flowing technological cape with silver, navy and electric-blue accents.',
+    idleFlavor: 'Confident standing posture, subtle cape movement and pulsing circuit rim.',
+    accent: '#38BDF8',
+    secondaryAccent: '#94A3B8',
     preset: {
       type: 2,
       outfitStyle: 2,
-      backpack: 3,
+      coat: 4,
+      secondaryColor: 3,
+      shoeColor: 4,
+      glowColor: 3,
+      backpack: 0,
       shoeStyle: 2,
       accessory: 3,
       headphones: 2,
+      watch: 2,
+      cape: 1,
+      companion: 1,
+      holoDisplay: 2,
     },
   },
 ] as const;
 
 export const DEPARTMENTS = [
-  'Computer Science & Engineering',
+  'Computer Science and Engineering',
   'Information Technology',
-  'Artificial Intelligence & Data Science',
-  'Electronics & Communication Engineering',
-  'Electrical & Electronics Engineering',
-  'Mechanical / Mechatronics Engineering',
-  'Other Computing / Engineering',
+  'Artificial Intelligence and Data Science',
+  'Artificial Intelligence and Machine Learning',
+  'Electronics and Communication Engineering',
+  'Electrical and Electronics Engineering',
+  'Electronics and Instrumentation Engineering',
+  'Mechanical Engineering',
+  'Civil Engineering',
+  'BCA',
+  'MCA',
+  'B.Sc Computer Science',
+  'Other',
+  'Prefer not to specify',
 ] as const;
 
 export const YEARS_OF_STUDY = [
@@ -90,6 +149,13 @@ export const YEARS_OF_STUDY = [
   '3rd Year',
   '4th / Final Year',
   'Postgraduate / Diploma',
+] as const;
+
+export const LEARNING_STYLES = [
+  'Visual & Interactive',
+  'Hands-On Coding',
+  'Structured Reading',
+  'Project-Based',
 ] as const;
 
 export const BODY_STYLES = ['Balanced', 'Athletic', 'Compact'] as const;
@@ -104,21 +170,43 @@ export const SKIN_TONES = [
 export const FACE_SHAPES = ['Rounded', 'Oval', 'Angular'] as const;
 export const EYE_STYLES = ['Expressive', 'Focused', 'Bright'] as const;
 export const EYE_COLOURS = ['Espresso', 'Cyan', 'Emerald', 'Amber', 'Violet'] as const;
-export const HAIRSTYLES = ['Swept', 'Curls', 'Long', 'Spiky', 'Bob', 'Braids'] as const;
+export const EYEBROW_STYLES = ['Natural', 'Arched', 'Sharp', 'Thick'] as const;
+export const EXPRESSIONS = ['Confident Smile', 'Warm Grin', 'Focused', 'Curious'] as const;
+export const FACIAL_HAIR_OPTIONS = ['None', 'Light Stubble', 'Short Beard', 'Goatee'] as const;
+
+export const HAIRSTYLES = [
+  'Short Straight',
+  'Curly',
+  'Long Straight',
+  'Textured Short',
+  'Wavy',
+  'Braided',
+  'Layered',
+  'Ponytail',
+  'High Bun',
+  'Side-Parted',
+] as const;
+
 export const HAIR_COLOURS = [
-  'Midnight',
+  'Black',
   'Auburn',
-  'Gold',
+  'Blonde',
   'Silver',
-  'Rose',
-  'Mint Tint',
+  'Light Brown',
+  'Blue',
+  'Dark Brown',
+  'Violet',
 ] as const;
+
 export const OUTFIT_STYLES = [
-  'Explorer Tunic',
+  'Adventure Jacket',
   'Futuristic Hoodie',
-  'Cyber Armour',
-  'Field Jacket',
+  'Fantasy-Tech Armour',
+  'Technical Utility',
+  'Casual College Outfit',
+  'Professional Blazer',
 ] as const;
+
 export const OUTFIT_COLOURS = [
   'Mint',
   'Electric Violet',
@@ -127,10 +215,30 @@ export const OUTFIT_COLOURS = [
   'Obsidian Slate',
   'Starlight Gold',
 ] as const;
-export const SHOE_STYLES = ['Trail Boots', 'Aero Sneakers', 'Cyber Greaves'] as const;
-export const GLASSES_OPTIONS = ['None', 'Round Frames', 'Tech Visor'] as const;
+
+export const SHOE_STYLES = [
+  'Adventure Boots',
+  'Sneakers',
+  'Futuristic Shoes',
+  'Technical Boots',
+  'Casual Shoes',
+] as const;
+
+export const GLASSES_OPTIONS = [
+  'None',
+  'Round Frames',
+  'Tech Visor',
+  'Rectangular Frames',
+] as const;
+
 export const HEADPHONES_OPTIONS = ['None', 'Studio Over-Ear', 'Cyber Comm'] as const;
-export const BACKPACK_OPTIONS = ['None', 'Trail Pack', 'Tech Pack', 'Digital Cape'] as const;
+export const HAT_OPTIONS = ['None', 'Tech Cap', 'Explorer Cap'] as const;
+export const BACKPACK_OPTIONS = ['None', 'Trail Pack', 'Tech Pack', 'Utility Sling'] as const;
+export const WATCH_OPTIONS = ['None', 'Digital Watch', 'Chrono Wrist HUD'] as const;
+export const CAPE_OPTIONS = ['None', 'Cyber Cape', 'Champion Mantle'] as const;
+export const COMPANION_OPTIONS = ['None', 'Orbit Drone', 'Neural Companion'] as const;
+export const HOLO_DISPLAY_OPTIONS = ['None', 'Holo Code Display', 'Digital Shield'] as const;
+export const PIN_OPTIONS = ['None', 'Bell Crest Pin', 'Vanguard Emblem'] as const;
 export const ACCESSORY_OPTIONS = [
   'None',
   'Glowing Compass',
@@ -143,49 +251,82 @@ export const WARDROBE_CATALOG = [
     id: 'starter-crest',
     name: 'Level 1 Bell Pin',
     unlockHint: 'Unlocked when forging your character',
+    world: 'Character Studio',
+    slot: 'Achievement Pin',
     type: 'Badge Motif',
+    patch: { achievementPin: 1 },
   },
   {
     id: 'clockkeeper-crest',
     name: 'First Bell Aura',
-    unlockHint: 'Verify P1 or earn First Bell achievement',
+    unlockHint: 'Verify P1 or earn the First Bell achievement',
+    world: 'Programming Forest',
+    slot: 'Glow Aura',
     type: 'Aura Cosmetic',
+    patch: { glowColor: 0, achievementPin: 1 },
   },
   {
     id: 'loop-scarf',
-    name: 'Loop Legend Mantle',
-    unlockHint: 'Verify P3 Loops & defeat Tally keeper',
-    type: 'Cloak Cosmetic',
+    name: 'Enchanted Green Explorer Jacket',
+    unlockHint: 'Verify P3 Loops or clear Programming Forest foundations',
+    world: 'Programming Forest',
+    slot: 'Unlockable Outfit',
+    type: 'Forest Jacket',
+    patch: { outfitStyle: 0, coat: 0, secondaryColor: 5, accessory: 1 },
   },
   {
     id: 'array-master-cloak',
-    name: 'Array Master Crest',
-    unlockHint: 'Verify D1 Array Guardian challenge',
-    type: 'Emblem Cosmetic',
+    name: 'Crystal Blue Prism Accessory',
+    unlockHint: 'Verify D1 Array Guardian in DSA Mountains',
+    world: 'DSA Mountains',
+    slot: 'Unlockable Accessory',
+    type: 'Crystal Relic',
+    patch: { glowColor: 3, holoDisplay: 2 },
   },
   {
     id: 'systems-gear',
-    name: 'Systems Scholar Sigil',
-    unlockHint: 'Verify Core Systems Kingdom (C1–C7)',
+    name: 'Mechanical Digital Wrist Device',
+    unlockHint: 'Verify all Core Systems Kingdom levels (C1–C7)',
+    world: 'Core Systems Kingdom',
+    slot: 'Wrist Device',
     type: 'Tech Cosmetic',
+    patch: { watch: 2, glowColor: 1 },
+  },
+  {
+    id: 'builder-hoodie',
+    name: 'Neon Developer Hoodie',
+    unlockHint: 'Verify Software Builder City capstone S8',
+    world: 'Software Builder City',
+    slot: 'Unlockable Outfit',
+    type: 'Neon Hoodie',
+    patch: { outfitStyle: 1, coat: 1, glowColor: 0, holoDisplay: 1 },
   },
   {
     id: 'neural-halo',
-    name: 'Neural Navigator Halo',
-    unlockHint: 'Verify A6 Deep learning boss',
-    type: 'Crown Cosmetic',
+    name: 'Floating Neural Companion',
+    unlockHint: 'Verify A6 Deep Learning in the AI Dimension',
+    world: 'AI Dimension',
+    slot: 'Floating Companion',
+    type: 'Companion Cosmetic',
+    patch: { companion: 2, glowColor: 1 },
   },
   {
     id: 'citadel-vanguard',
-    name: 'Citadel Vanguard Sash',
-    unlockHint: 'Save Capstone evidence or verify I8',
-    type: 'Capstone Cosmetic',
+    name: 'Golden Champion Cape',
+    unlockHint: 'Verify Internship Citadel I8 or save Capstone evidence',
+    world: 'Internship Citadel',
+    slot: 'Unlockable Cape',
+    type: 'Champion Cape',
+    patch: { cape: 2, secondaryColor: 5, achievementPin: 2 },
   },
   {
     id: 'legend-crown',
-    name: 'Second Bell Legend Crest',
+    name: 'Second Bell Legend Regalia',
     unlockHint: 'Verify all 48 levels (7,300 XP)',
+    world: 'All 6 Worlds',
+    slot: 'Legend Set',
     type: 'Legend Cosmetic',
+    patch: { cape: 2, companion: 2, glowColor: 5, achievementPin: 2 },
   },
 ] as const;
 
@@ -198,6 +339,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   defaultTimedQuiz: false,
   reducedMotion: false,
   showWorkedSolutionsWarning: true,
+  instantTravel: false,
+  lowPerformanceMode: false,
+  interfaceModeOverride: 'auto',
 };
 
 export const DEFAULT_STUDENT_BACKGROUND: StudentBackground = {
@@ -224,6 +368,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   nickname: '',
   department: DEPARTMENTS[0],
   yearOfStudy: YEARS_OF_STUDY[1],
+  learningStyle: LEARNING_STYLES[1],
   exploringBeforeDeciding: false,
   role: roles[0] ?? 'Web developer',
   studentBackground: { ...DEFAULT_STUDENT_BACKGROUND },
@@ -234,26 +379,49 @@ export const DEFAULT_PROFILE: UserProfile = {
   faceShape: 0,
   eyeStyle: 0,
   eyeColour: 0,
+  eyebrowStyle: 0,
+  expression: 0,
+  facialHair: 0,
   hair: 0,
   style: 0,
   outfitStyle: 0,
   coat: 0,
+  secondaryColor: 5,
+  shoeColor: 2,
+  glowColor: 0,
   shoeStyle: 0,
   gear: 0,
   glasses: 0,
   headphones: 0,
+  hat: 0,
   backpack: 1,
+  watch: 1,
+  cape: 0,
+  companion: 0,
+  holoDisplay: 0,
+  achievementPin: 1,
   accessory: 1,
   wardrobeUnlocked: ['starter-crest'],
+  equippedWardrobeId: null,
+  wardrobeFavourites: [],
   created: false,
+  onboardingState: {
+    started: false,
+    currentStep: 1,
+    novaWelcomeSeen: false,
+    updatedAt: '',
+  },
   scores: {},
   quizAttempts: {},
+  quizDrafts: {},
   practiceDone: {},
+  arenaDrafts: {},
   bossCleared: {},
   xpLedger: [],
   arenaSubmissions: {},
   visitedLessons: [],
   readingProgress: {},
+  learningSectionProgress: {},
   bookmarks: [],
   personalNotes: {},
   lastSection: {},
@@ -267,7 +435,16 @@ export const DEFAULT_PROFILE: UserProfile = {
   projectSavedIdeas: [],
   projectShowcasePublic: false,
   favouriteAchievements: [],
+  dismissedNovaTips: [],
+  lastActiveAt: '',
   preferences: { ...DEFAULT_PREFERENCES },
+  mapState: {
+    currentWorldIndex: 0,
+    currentLevelId: 'P1',
+    lastValidLocation: 'P1',
+    preferredView: 'map',
+    novaCompanionMinimised: false,
+  },
   demo: false,
   last: 'P1',
 };
@@ -317,6 +494,9 @@ function computeWardrobeUnlocks(profile: UserProfile): string[] {
   if (['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'].every((id) => isLevelCompleted(id, profile))) {
     unlocked.add('systems-gear');
   }
+  if (isLevelCompleted('S8', profile)) {
+    unlocked.add('builder-hoodie');
+  }
   if (isLevelCompleted('A6', profile)) unlocked.add('neural-halo');
   if (
     isLevelCompleted('I8', profile) ||
@@ -343,6 +523,9 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
   const merged: UserProfile = {
     ...DEFAULT_PROFILE,
     ...raw,
+    uid: typeof raw.uid === 'string' && raw.uid.trim() ? raw.uid.trim() : undefined,
+    email: typeof raw.email === 'string' && raw.email.trim() ? raw.email.trim() : undefined,
+    updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt.trim() ? raw.updatedAt.trim() : undefined,
     playerId:
       typeof raw.playerId === 'string' && raw.playerId.trim()
         ? raw.playerId.trim()
@@ -411,6 +594,30 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
         ? { ...raw.readingProgress }
         : {},
     bookmarks: Array.isArray(raw.bookmarks) ? [...raw.bookmarks] : [],
+    onboardingState:
+      raw.onboardingState && typeof raw.onboardingState === 'object'
+        ? {
+            started: Boolean(raw.onboardingState.started),
+            currentStep:
+              typeof raw.onboardingState.currentStep === 'number'
+                ? Math.max(1, Math.min(5, raw.onboardingState.currentStep))
+                : 1,
+            novaWelcomeSeen: Boolean(raw.onboardingState.novaWelcomeSeen),
+            novaWelcomeChoice: raw.onboardingState.novaWelcomeChoice,
+            updatedAt:
+              typeof raw.onboardingState.updatedAt === 'string'
+                ? raw.onboardingState.updatedAt
+                : '',
+          }
+        : { ...DEFAULT_PROFILE.onboardingState! },
+    quizDrafts:
+      raw.quizDrafts && typeof raw.quizDrafts === 'object' ? { ...raw.quizDrafts } : {},
+    arenaDrafts:
+      raw.arenaDrafts && typeof raw.arenaDrafts === 'object' ? { ...raw.arenaDrafts } : {},
+    learningSectionProgress:
+      raw.learningSectionProgress && typeof raw.learningSectionProgress === 'object'
+        ? { ...raw.learningSectionProgress }
+        : {},
     personalNotes:
       raw.personalNotes && typeof raw.personalNotes === 'object'
         ? { ...raw.personalNotes }
@@ -447,14 +654,59 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
       ? [...raw.projectSavedIdeas]
       : [],
     projectShowcasePublic: Boolean(raw.projectShowcasePublic),
+    wardrobeFavourites: Array.isArray(raw.wardrobeFavourites)
+      ? [...raw.wardrobeFavourites]
+      : [],
+    dismissedNovaTips: Array.isArray(raw.dismissedNovaTips)
+      ? [...raw.dismissedNovaTips]
+      : [],
+    lastActiveAt: typeof raw.lastActiveAt === 'string' ? raw.lastActiveAt : '',
     preferences: {
       ...DEFAULT_PREFERENCES,
       ...(raw.preferences && typeof raw.preferences === 'object' ? raw.preferences : {}),
+      interfaceModeOverride:
+        raw.preferences?.interfaceModeOverride === 'focus' ||
+        raw.preferences?.interfaceModeOverride === 'standard'
+          ? raw.preferences.interfaceModeOverride
+          : 'auto',
+    },
+    mapState: {
+      currentWorldIndex:
+        typeof raw.mapState?.currentWorldIndex === 'number' &&
+        raw.mapState.currentWorldIndex >= 0 &&
+        raw.mapState.currentWorldIndex < 6
+          ? raw.mapState.currentWorldIndex
+          : 0,
+      currentLevelId:
+        typeof raw.mapState?.currentLevelId === 'string' &&
+        Object.hasOwn(levelsById, raw.mapState.currentLevelId)
+          ? raw.mapState.currentLevelId
+          : typeof raw.last === 'string' && Object.hasOwn(levelsById, raw.last)
+          ? raw.last
+          : DEFAULT_PROFILE.last,
+      lastValidLocation:
+        typeof raw.mapState?.lastValidLocation === 'string' &&
+        Object.hasOwn(levelsById, raw.mapState.lastValidLocation)
+          ? raw.mapState.lastValidLocation
+          : typeof raw.last === 'string' && Object.hasOwn(levelsById, raw.last)
+          ? raw.last
+          : DEFAULT_PROFILE.last,
+      cameraX: typeof raw.mapState?.cameraX === 'number' ? raw.mapState.cameraX : undefined,
+      cameraY: typeof raw.mapState?.cameraY === 'number' ? raw.mapState.cameraY : undefined,
+      cameraZoom: typeof raw.mapState?.cameraZoom === 'number' ? raw.mapState.cameraZoom : undefined,
+      preferredView: raw.mapState?.preferredView === 'list' ? 'list' : 'map',
+      novaCompanionMinimised: Boolean(raw.mapState?.novaCompanionMinimised),
     },
   };
 
   merged.xpLedger = reconcileXpLedger(merged);
   merged.wardrobeUnlocked = computeWardrobeUnlocks(merged);
+  if (
+    merged.equippedWardrobeId &&
+    !merged.wardrobeUnlocked.includes(merged.equippedWardrobeId)
+  ) {
+    merged.equippedWardrobeId = null;
+  }
   return merged;
 }
 
@@ -483,6 +735,11 @@ export function useUserProfile() {
   const [initial] = useState(readInitialProfile);
   const [user, setUser] = useState<UserProfile>(initial.profile);
   const [memoryOnly, setMemoryOnly] = useState<boolean>(initial.memoryOnly);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('guest');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+  const cloudDebounceRef = useRef<number | null>(null);
+  const userRef = useRef<UserProfile>(user);
+  userRef.current = user;
 
   useEffect(() => {
     document.documentElement.classList.toggle(
@@ -491,12 +748,126 @@ export function useUserProfile() {
     );
   }, [user.preferences.reducedMotion]);
 
-  const persist = useCallback((next: UserProfile) => {
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        setCloudSyncStatus('saving');
+        const accountKey = getUserKey(firebaseUser.uid);
+        let cachedProfile: UserProfile | null = null;
+        try {
+          const raw = window.localStorage.getItem(accountKey);
+          if (raw) {
+            cachedProfile = sanitizeProfile(JSON.parse(raw));
+            cachedProfile.uid = firebaseUser.uid;
+            cachedProfile.email = firebaseUser.email || cachedProfile.email || '';
+            setUser(cachedProfile);
+          }
+        } catch {
+          // ignore cache read error
+        }
+
+        try {
+          const docRef = doc(db, 'users', firebaseUser.uid);
+          const snap = await getDoc(docRef);
+
+          if (snap.exists()) {
+            const data = snap.data() as Partial<UserProfile>;
+            const synced = sanitizeProfile(data);
+            synced.uid = firebaseUser.uid;
+            synced.email = firebaseUser.email || synced.email || '';
+            setUser(synced);
+            try {
+              window.localStorage.setItem(accountKey, JSON.stringify(synced));
+            } catch {
+              // ignore
+            }
+            setCloudSyncStatus('synced');
+            setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          } else {
+            const current = cachedProfile || userRef.current;
+            const profileToCreate: UserProfile = {
+              ...current,
+              uid: firebaseUser.uid,
+              email: firebaseUser.email || '',
+              name: firebaseUser.displayName || current.name || 'Explorer',
+              created: true,
+              updatedAt: new Date().toISOString(),
+            };
+            setUser(profileToCreate);
+            try {
+              window.localStorage.setItem(accountKey, JSON.stringify(profileToCreate));
+            } catch {
+              // ignore
+            }
+            await setDoc(docRef, profileToCreate);
+            setCloudSyncStatus('synced');
+            setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          }
+        } catch (err) {
+          console.warn('Firestore user fetch failed, running in cached/offline mode:', err);
+          setCloudSyncStatus('offline');
+        }
+      } else {
+        setCloudSyncStatus('guest');
+        if (userRef.current.uid) {
+          const guest = readInitialProfile();
+          setUser(guest.profile);
+        }
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const syncToCloud = useCallback((profile: UserProfile) => {
+    if (!profile.uid) return;
+    if (cloudDebounceRef.current) {
+      window.clearTimeout(cloudDebounceRef.current);
+    }
+
+    setCloudSyncStatus('saving');
+    cloudDebounceRef.current = window.setTimeout(async () => {
+      try {
+        const docRef = doc(db, 'users', profile.uid!);
+        const payload = {
+          ...profile,
+          updatedAt: new Date().toISOString(),
+        };
+        await setDoc(docRef, payload, { merge: true });
+        setCloudSyncStatus('synced');
+        setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      } catch (err) {
+        console.warn('Debounced cloud save error:', err);
+        setCloudSyncStatus('offline');
+      }
+    }, 800);
+  }, []);
+
+  const persist = useCallback(
+    (next: UserProfile) => {
+      try {
+        if (next.uid) {
+          window.localStorage.setItem(getUserKey(next.uid), JSON.stringify(next));
+          syncToCloud(next);
+        } else {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        }
+        setMemoryOnly(false);
+      } catch {
+        setMemoryOnly(true);
+      }
+    },
+    [syncToCloud]
+  );
+
+  const logout = useCallback(async () => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setMemoryOnly(false);
-    } catch {
-      setMemoryOnly(true);
+      await signOut(auth);
+      const guest = readInitialProfile();
+      setUser(guest.profile);
+      setCloudSyncStatus('guest');
+    } catch (err) {
+      console.warn('Sign out error:', err);
     }
   }, []);
 
@@ -504,10 +875,17 @@ export function useUserProfile() {
     (updater: UserProfile | ((prev: UserProfile) => UserProfile)) => {
       setUser((prev) => {
         const rawNext = typeof updater === 'function' ? updater(prev) : updater;
+        const unlocked = computeWardrobeUnlocks(rawNext);
+        const equippedWardrobeId =
+          rawNext.equippedWardrobeId && unlocked.includes(rawNext.equippedWardrobeId)
+            ? rawNext.equippedWardrobeId
+            : null;
         const next: UserProfile = {
           ...rawNext,
+          lastActiveAt: rawNext.lastActiveAt || new Date().toISOString(),
           xpLedger: reconcileXpLedger(rawNext),
-          wardrobeUnlocked: computeWardrobeUnlocks(rawNext),
+          wardrobeUnlocked: unlocked,
+          equippedWardrobeId,
         };
         persist(next);
         return next;
@@ -883,6 +1261,156 @@ export function useUserProfile() {
     [updateUser]
   );
 
+  const updateMapState = useCallback(
+    (patch: Partial<NonNullable<UserProfile['mapState']>>) => {
+      updateUser((prev) => ({
+        ...prev,
+        mapState: {
+          currentWorldIndex: prev.mapState?.currentWorldIndex ?? 0,
+          currentLevelId: prev.mapState?.currentLevelId ?? prev.last ?? 'P1',
+          lastValidLocation: prev.mapState?.lastValidLocation ?? prev.last ?? 'P1',
+          ...prev.mapState,
+          ...patch,
+        },
+      }));
+    },
+    [updateUser]
+  );
+
+  const updateOnboardingState = useCallback(
+    (patch: Partial<OnboardingState>) => {
+      updateUser((prev) => ({
+        ...prev,
+        lastActiveAt: new Date().toISOString(),
+        onboardingState: {
+          started: prev.onboardingState?.started ?? false,
+          currentStep: prev.onboardingState?.currentStep ?? 1,
+          novaWelcomeSeen: prev.onboardingState?.novaWelcomeSeen ?? false,
+          novaWelcomeChoice: prev.onboardingState?.novaWelcomeChoice,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+        },
+      }));
+    },
+    [updateUser]
+  );
+
+  const saveQuizDraft = useCallback(
+    (levelId: string, draft: QuizDraft | null) => {
+      updateUser((prev) => {
+        const nextDrafts = { ...(prev.quizDrafts ?? {}) };
+        if (!draft) {
+          delete nextDrafts[levelId];
+        } else {
+          nextDrafts[levelId] = { ...draft, updatedAt: new Date().toISOString() };
+        }
+        return {
+          ...prev,
+          lastActiveAt: new Date().toISOString(),
+          quizDrafts: nextDrafts,
+        };
+      });
+    },
+    [updateUser]
+  );
+
+  const clearQuizDraft = useCallback(
+    (levelId: string) => {
+      saveQuizDraft(levelId, null);
+    },
+    [saveQuizDraft]
+  );
+
+  const saveArenaDraft = useCallback(
+    (key: string, draft: ArenaDraft | null) => {
+      updateUser((prev) => {
+        const nextDrafts = { ...(prev.arenaDrafts ?? {}) };
+        if (!draft) {
+          delete nextDrafts[key];
+        } else {
+          nextDrafts[key] = { ...draft, updatedAt: new Date().toISOString() };
+        }
+        return {
+          ...prev,
+          lastActiveAt: new Date().toISOString(),
+          arenaDrafts: nextDrafts,
+        };
+      });
+    },
+    [updateUser]
+  );
+
+  const incrementArenaFailure = useCallback(
+    (key: string, errorMessage: string, code: string, language: string) => {
+      updateUser((prev) => {
+        const existing = prev.arenaDrafts?.[key];
+        const nextCount = (existing?.failureCount ?? 0) + 1;
+        return {
+          ...prev,
+          lastActiveAt: new Date().toISOString(),
+          arenaDrafts: {
+            ...(prev.arenaDrafts ?? {}),
+            [key]: {
+              key,
+              code,
+              language,
+              notes: existing?.notes,
+              checklist: existing?.checklist,
+              failureCount: nextCount,
+              lastError: errorMessage,
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        };
+      });
+    },
+    [updateUser]
+  );
+
+  const setLearningSectionProgress = useCallback(
+    (levelId: string, sectionIdx: number) => {
+      updateUser((prev) => {
+        if (prev.learningSectionProgress?.[levelId] === sectionIdx) return prev;
+        return {
+          ...prev,
+          lastActiveAt: new Date().toISOString(),
+          learningSectionProgress: {
+            ...(prev.learningSectionProgress ?? {}),
+            [levelId]: sectionIdx,
+          },
+        };
+      });
+    },
+    [updateUser]
+  );
+
+  const dismissNovaTip = useCallback(
+    (tipId: string) => {
+      updateUser((prev) => {
+        const current = prev.dismissedNovaTips ?? [];
+        if (current.includes(tipId)) return prev;
+        return {
+          ...prev,
+          dismissedNovaTips: [...current, tipId],
+        };
+      });
+    },
+    [updateUser]
+  );
+
+  const setInterfaceModeOverride = useCallback(
+    (override: 'auto' | 'focus' | 'standard') => {
+      updateUser((prev) => ({
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          interfaceModeOverride: override,
+        },
+      }));
+    },
+    [updateUser]
+  );
+
   return {
     user,
     memoryOnly,
@@ -913,5 +1441,17 @@ export function useUserProfile() {
     toggleSavedIdea,
     setProjectShowcasePublic,
     toggleFavouriteAchievement,
+    updateMapState,
+    updateOnboardingState,
+    saveQuizDraft,
+    clearQuizDraft,
+    saveArenaDraft,
+    incrementArenaFailure,
+    setLearningSectionProgress,
+    dismissNovaTip,
+    setInterfaceModeOverride,
+    cloudSyncStatus,
+    lastSyncedAt,
+    logout,
   };
 }

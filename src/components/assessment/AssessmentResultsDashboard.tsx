@@ -5,11 +5,14 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   ExternalLink,
   History,
   Radar,
   RefreshCw,
+  Route,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -21,11 +24,13 @@ import type {
   SkillGapCategory,
   UserProfile,
 } from '../../types/curriculum';
+import { generateCareerRoadmap } from '../../utils/roadmapEngine';
 import {
   computeRoleCoveragePercentage,
   detectSkillGaps,
   evaluateRoleSkills,
 } from '../../utils/skillEvaluation';
+import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
 import { Button } from '../ui/Button';
 import { SkillRadarChart } from './SkillRadarChart';
 
@@ -74,6 +79,12 @@ export function AssessmentResultsDashboard({
   const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect' | 'skipped'>(
     'incorrect'
   );
+  const [showFullCharts, setShowFullCharts] = useState<boolean>(true);
+
+  const roadmapPlan = useMemo(
+    () => generateCareerRoadmap(user, targetRole),
+    [user, targetRole]
+  );
 
   const strengths = gaps.filter((g) => g.category === 'Demonstrated');
   const priorityGaps = gaps.filter((g) => g.category !== 'Demonstrated');
@@ -98,23 +109,34 @@ export function AssessmentResultsDashboard({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <div className="text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
-              Skill Assessment Dashboard · {blueprint.displayName}
+              Unified Results & Personalised Roadmap · {blueprint.displayName}
             </div>
             <h1 className="mt-1.5 text-3xl font-bold text-[#F8FAFC]">
-              What You Know & What To Build Next
+              What You Know & Your Next Steps
             </h1>
             <p className="mt-2 mb-0 text-sm text-[#A8B3CF]">
               {hasAnyEvidence
-                ? 'Calculated strictly from your diagnostic responses, verified Coding Arena solutions, and completed curriculum levels—automatically updating as you clear quests.'
+                ? 'Your competency radar, verified strengths, priority skill gaps, and roadmap schedule are calculated together here—no separate setup required.'
                 : 'No diagnostic assessment or verified coding evidence recorded for this role yet. Take the diagnostic or begin exploring worlds below.'}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <Button variant="primary" onClick={() => navigate('/roadmap')}>
-              <span>Generate My Learning Roadmap</span>
-              <ArrowRight className="h-4 w-4" />
-            </Button>
+            <ContinueAdventureButton
+              user={user}
+              labelOverride="Begin My Personalised Journey"
+            />
+            {latestAttempt && (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  reviewRef.current?.scrollIntoView({ behavior: 'smooth' })
+                }
+              >
+                <CheckCircle2 className="h-4 w-4 text-[#22D3EE]" />
+                <span>Review My Answers</span>
+              </Button>
+            )}
             <Button variant="secondary" onClick={onRetakeAssessment}>
               <RefreshCw className="h-4 w-4" />
               <span>{roleHistory.length > 0 ? 'Retake Assessment' : 'Take Assessment'}</span>
@@ -178,64 +200,85 @@ export function AssessmentResultsDashboard({
         </section>
       </div>
 
-      {/* C. SKILL COMPARISON HORIZONTAL CHART */}
+      {/* C. EXPANDABLE DETAILED SKILL COMPARISON CHART */}
       <section className="sb-card p-6">
-        <div className="mb-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
-            C. Skill Comparison
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
+              C. Skill Breakdown
+            </div>
+            <h2 className="mt-1 text-xl font-bold text-[#F8FAFC]">
+              Demonstrated Level vs Target Requirement
+            </h2>
           </div>
-          <h2 className="mt-1 text-xl font-bold text-[#F8FAFC]">
-            Demonstrated Level vs Target Requirement
-          </h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowFullCharts((v) => !v)}
+          >
+            {showFullCharts ? (
+              <>
+                <ChevronUp className="h-4 w-4" />
+                <span>Compact View</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-4 w-4" />
+                <span>Show Breakdown</span>
+              </>
+            )}
+          </Button>
         </div>
 
-        <div className="space-y-4">
-          {evaluations.map((skill) => {
-            const gap = Math.max(0, skill.targetScore - skill.demonstratedScore);
-            return (
-              <div key={skill.skillName} className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-[#F8FAFC]">{skill.skillName}</span>
-                    <span className="text-[#A8B3CF]">·</span>
-                    <span className="font-mono text-[#64F4C3]">{skill.classification}</span>
-                    {skill.classification === 'UNASSESSED' && (
-                      <span className="text-[#FBBF24]">· More assessment required.</span>
-                    )}
+        {showFullCharts && (
+          <div className="mt-4 space-y-4">
+            {evaluations.map((skill) => {
+              const gap = Math.max(0, skill.targetScore - skill.demonstratedScore);
+              return (
+                <div key={skill.skillName} className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[#F8FAFC]">{skill.skillName}</span>
+                      <span className="text-[#A8B3CF]">·</span>
+                      <span className="font-mono text-[#64F4C3]">{skill.classification}</span>
+                      {skill.classification === 'UNASSESSED' && (
+                        <span className="text-[#FBBF24]">· More assessment required.</span>
+                      )}
+                    </div>
+                    <div className="font-mono text-[#A8B3CF] tabular-nums">
+                      Demonstrated <strong className="text-[#F8FAFC]">{skill.demonstratedScore}%</strong>{' '}
+                      / Target <strong className="text-[#22D3EE]">{skill.targetScore}%</strong>
+                      {gap > 0 && (
+                        <span className="ml-2 text-[#FBBF24]">(Gap: {gap}%)</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="font-mono text-[#A8B3CF] tabular-nums">
-                    Demonstrated <strong className="text-[#F8FAFC]">{skill.demonstratedScore}%</strong>{' '}
-                    / Target <strong className="text-[#22D3EE]">{skill.targetScore}%</strong>
-                    {gap > 0 && (
-                      <span className="ml-2 text-[#FBBF24]">(Gap: {gap}%)</span>
-                    )}
-                  </div>
-                </div>
 
-                <div
-                  className="relative h-3 w-full overflow-hidden rounded-full bg-[#080D1A]"
-                  role="progressbar"
-                  aria-valuenow={skill.demonstratedScore}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`${skill.skillName}: ${skill.demonstratedScore}% demonstrated vs ${skill.targetScore}% target`}
-                >
-                  {/* Target marker */}
                   <div
-                    className="absolute top-0 bottom-0 z-10 w-0.5 bg-[#22D3EE]"
-                    style={{ left: `${skill.targetScore}%` }}
-                    title={`Target requirement: ${skill.targetScore}%`}
-                  />
-                  {/* Demonstrated bar */}
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#22D3EE] to-[#64F4C3] transition-all duration-500"
-                    style={{ width: `${skill.demonstratedScore}%` }}
-                  />
+                    className="relative h-3 w-full overflow-hidden rounded-full bg-[#080D1A]"
+                    role="progressbar"
+                    aria-valuenow={skill.demonstratedScore}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${skill.skillName}: ${skill.demonstratedScore}% demonstrated vs ${skill.targetScore}% target`}
+                  >
+                    {/* Target marker */}
+                    <div
+                      className="absolute top-0 bottom-0 z-10 w-0.5 bg-[#22D3EE]"
+                      style={{ left: `${skill.targetScore}%` }}
+                      title={`Target requirement: ${skill.targetScore}%`}
+                    />
+                    {/* Demonstrated bar */}
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#22D3EE] to-[#64F4C3] transition-all duration-500"
+                      style={{ width: `${skill.demonstratedScore}%` }}
+                    />
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* D. STRENGTHS & E. PRIORITY SKILL GAPS */}
@@ -362,6 +405,56 @@ export function AssessmentResultsDashboard({
           )}
         </section>
       </div>
+
+      {/* E2. UNIFIED PERSONALISED ROADMAP PREVIEW */}
+      <section className="sb-card border-[#22D3EE]/30 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <Route className="h-4 w-4" />
+              <span>Personalised Roadmap Preview · {roadmapPlan.roleDisplayName}</span>
+            </div>
+            <h2 className="mt-1 text-xl font-bold text-[#F8FAFC]">
+              Ordered Next Quests ({roadmapPlan.summary.completedCount}/{roadmapPlan.summary.requiredCount} Verified)
+            </h2>
+            <p className="mt-1 mb-0 text-xs text-[#A8B3CF]">
+              Top-priority route steps ordered strictly by prerequisites and detected gaps ({roadmapPlan.schedule.totalEstimatedRemainingHours} est. hrs remaining).
+            </p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/roadmap')}>
+            <Route className="h-4 w-4 text-[#22D3EE]" />
+            <span>View Full Roadmap</span>
+          </Button>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {roadmapPlan.remainingNodes.slice(0, 4).map((node) => (
+            <button
+              key={node.level.id}
+              type="button"
+              onClick={() => navigate(`/quest/${node.level.id}`)}
+              className={`rounded-xl border p-4 text-left transition-colors ${
+                node.status === 'current'
+                  ? 'border-[#64F4C3]/60 bg-[#0D1E2E]/90 hover:border-[#64F4C3]'
+                  : 'border-[#A8B3CF]/15 bg-[#080D1A]/80 hover:border-[#22D3EE]/50'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                <span className="font-bold text-[#64F4C3]">#{node.order} · {node.level.id}</span>
+                <span className="tabular-nums text-[#FBBF24]">~{node.estimatedRemainingHours}h</span>
+              </div>
+              <div className="mt-1.5 text-sm font-bold text-[#F8FAFC]">{node.level.title}</div>
+              <div className="mt-1 text-[11px] text-[#A8B3CF]">
+                {node.status === 'current'
+                  ? 'Recommended starting quest'
+                  : node.unmetPrerequisites.length > 0
+                  ? `After ${node.unmetPrerequisites.join(', ')}`
+                  : node.gapCategory}
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* F. QUESTION REVIEW */}
       {latestAttempt && (
@@ -545,10 +638,10 @@ export function AssessmentResultsDashboard({
         </div>
 
         <div className="flex flex-wrap gap-2.5">
-          <Button variant="primary" onClick={() => navigate('/roadmap')}>
-            <span>Generate My Learning Roadmap</span>
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+          <ContinueAdventureButton
+            user={user}
+            labelOverride="Begin My Personalised Journey"
+          />
           {latestAttempt && (
             <Button
               variant="secondary"
@@ -557,12 +650,16 @@ export function AssessmentResultsDashboard({
               }
             >
               <CheckCircle2 className="h-4 w-4 text-[#22D3EE]" />
-              <span>Review Assessment</span>
+              <span>Review My Answers</span>
             </Button>
           )}
+          <Button variant="secondary" onClick={() => navigate('/roadmap')}>
+            <Route className="h-4 w-4 text-[#64F4C3]" />
+            <span>View Full Roadmap</span>
+          </Button>
           <Button variant="secondary" onClick={() => navigate('/worlds')}>
             <Compass className="h-4 w-4 text-[#64F4C3]" />
-            <span>Explore Worlds</span>
+            <span>Explore Other Skills</span>
           </Button>
           <Button variant="ghost" onClick={onRetakeAssessment}>
             <RefreshCw className="h-4 w-4" />

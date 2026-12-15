@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
+  Maximize2,
   Menu,
+  Minimize2,
   Search,
   ShieldCheck,
   Sparkles,
@@ -10,7 +12,12 @@ import {
   Volume2,
   VolumeX,
   X,
+  Cloud,
+  CloudOff,
+  LogOut,
+  LogIn,
 } from 'lucide-react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import { getEarnedXp, getPlayerRank } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import { useSoundEngine } from '../../utils/soundEngine';
@@ -20,11 +27,15 @@ import { NotificationDrawer } from '../common/NotificationDrawer';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { AuthModal } from '../auth/AuthModal';
 
 interface TopNavProps {
   user: UserProfile;
   mobileMenuOpen: boolean;
   onToggleMobileMenu: () => void;
+  cloudSyncStatus?: 'synced' | 'saving' | 'offline' | 'guest';
+  lastSyncedAt?: string;
+  onLogout?: () => void;
 }
 
 const CENTER_LINKS = [
@@ -39,6 +50,9 @@ export function TopNav({
   user,
   mobileMenuOpen,
   onToggleMobileMenu,
+  cloudSyncStatus = 'guest',
+  lastSyncedAt,
+  onLogout,
 }: TopNavProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,6 +63,13 @@ export function TopNav({
   const [scrolled, setScrolled] = useState(false);
 
   const { soundEnabled, toggleSound, playClick } = useSoundEngine();
+  const { setInterfaceModeOverride } = useLearningJourney();
+  const modeOverride = user.preferences.interfaceModeOverride ?? 'auto';
+  const showModeToggle =
+    location.pathname.startsWith('/quest/') ||
+    location.pathname.startsWith('/arena') ||
+    location.pathname.startsWith('/assessment') ||
+    location.pathname.startsWith('/boss');
 
   const earnedXp = getEarnedXp(user);
   const rank = getPlayerRank(earnedXp);
@@ -85,6 +106,7 @@ export function TopNav({
 
             <NavLink
               to="/"
+              state={{ explicitHome: true }}
               onClick={() => {
                 playClick();
                 if (isLanding) {
@@ -109,6 +131,7 @@ export function TopNav({
               <NavLink
                 key={link.to}
                 to={link.to}
+                state={link.to === '/' ? { explicitHome: true } : undefined}
                 end={link.end}
                 onClick={() => playClick()}
                 className={({ isActive }) =>
@@ -159,6 +182,40 @@ export function TopNav({
 
             {!isLanding && (
               <>
+                {showModeToggle && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      const nextMode =
+                        modeOverride === 'focus'
+                          ? 'standard'
+                          : modeOverride === 'standard'
+                          ? 'auto'
+                          : 'focus';
+                      setInterfaceModeOverride(nextMode);
+                    }}
+                    title="Cycle workspace layout mode: Auto / Focus / Standard"
+                    className={`hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 text-xs transition-colors sm:inline-flex ${
+                      modeOverride === 'focus'
+                        ? 'border-[#64F4C3]/55 bg-[#64F4C3]/12 text-[#64F4C3]'
+                        : 'border-[#A8B3CF]/20 bg-[#0E1628]/85 text-[#A8B3CF] hover:border-[#22D3EE] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {modeOverride === 'focus' ? (
+                      <Minimize2 className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>
+                      {modeOverride === 'focus'
+                        ? 'Focus'
+                        : modeOverride === 'standard'
+                        ? 'Standard'
+                        : 'Auto Mode'}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSearchModalOpen(true)}
@@ -174,6 +231,30 @@ export function TopNav({
                 <NotificationDrawer user={user} />
               </>
             )}
+
+            {/* Cloud Sync Status Indicator */}
+            {user.uid ? (
+              <div className="hidden items-center gap-1.5 rounded-xl border border-[#A8B3CF]/15 bg-[#0E1628]/60 px-2.5 py-1 text-[11px] font-mono sm:flex" title={`Cloud Synced: ${lastSyncedAt || 'Active'}`}>
+                {cloudSyncStatus === 'synced' && (
+                  <>
+                    <Cloud className="h-3.5 w-3.5 text-[#64F4C3]" />
+                    <span className="text-[#64F4C3]">Synced</span>
+                  </>
+                )}
+                {cloudSyncStatus === 'saving' && (
+                  <>
+                    <Cloud className="h-3.5 w-3.5 animate-pulse text-[#FBBF24]" />
+                    <span className="text-[#FBBF24]">Saving...</span>
+                  </>
+                )}
+                {cloudSyncStatus === 'offline' && (
+                  <>
+                    <CloudOff className="h-3.5 w-3.5 text-[#A8B3CF]" />
+                    <span className="text-[#A8B3CF]">Offline</span>
+                  </>
+                )}
+              </div>
+            ) : null}
 
             {isLanding ? (
               user.created ? (
@@ -228,64 +309,50 @@ export function TopNav({
                 </div>
               </button>
             )}
+
+            {/* Auth Action: Sign In or Log Out */}
+            {user.uid ? (
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  onLogout?.();
+                }}
+                title="Sign Out to Guest Mode"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628]/75 text-[#A8B3CF] transition-colors hover:border-[#EF4444]/60 hover:text-[#EF4444]"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setAuthModalOpen(true);
+                }}
+                title="Sign in to save progress to cloud"
+                className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#64F4C3]/35 bg-[#64F4C3]/10 px-3 text-xs font-semibold text-[#64F4C3] transition-colors hover:bg-[#64F4C3]/20 sm:inline-flex"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Cloud Sync</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} user={user} />
 
-      <Modal
+      <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        title="Explorer Profile"
-        subtitle="Start immediately in Guest Mode or manage your learning profile."
-      >
-        <div className="space-y-4">
-          <div className="sb-surface space-y-2 p-4 text-sm">
-            <div className="flex items-center gap-2 font-semibold text-[#64F4C3]">
-              <UserCheck className="h-4 w-4" />
-              <span>{user.created ? `Signed in as ${user.name} (Guest)` : 'Guest Mode Active'}</span>
-            </div>
-            <p className="m-0 text-xs text-[#A8B3CF]">
-              All 48 lessons, 240 concept checks, 144 exercises, 48 bosses, and your
-              Skill Passport save privately in this browser without requiring sign-in.
-            </p>
-          </div>
-
-          <div className="sb-surface space-y-2 p-4 text-sm">
-            <div className="flex items-center gap-2 font-semibold text-[#22D3EE]">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Account Readiness</span>
-            </div>
-            <p className="m-0 text-xs text-[#A8B3CF]">
-              Server session endpoints are prepared for institutional or OAuth sign-in.
-              No passwords or personal emails are collected in this edition.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setAuthModalOpen(false);
-                navigate('/dashboard');
-              }}
-            >
-              Open Dashboard
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setAuthModalOpen(false);
-                navigate('/character');
-              }}
-            >
-              <Sparkles className="h-4 w-4" />
-              {user.created ? 'Customize Character' : 'Create Explorer'}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        onSuccess={() => {
+          setAuthModalOpen(false);
+          window.location.reload();
+        }}
+        onContinueAsGuest={() => setAuthModalOpen(false)}
+        localGuestProfile={user}
+      />
     </>
   );
 }
