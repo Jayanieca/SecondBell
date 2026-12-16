@@ -1,12 +1,12 @@
 {
+  "projectId": "second-bell",
+  "appId": "1:802748398893:web:f7074c0bdbceb0fe5ce7a4",
   "apiKey": "AIzaSyBpPlJ_c_IDxnvW48p0cXR1Ul3Z9KlGU2A",
   "authDomain": "second-bell.firebaseapp.com",
-  "projectId": "second-bell",
+  "firestoreDatabaseId": "ai-studio-secondbell-c6385dbe-8745-4562-bb63-c59aa8a82b42",
   "storageBucket": "second-bell.firebasestorage.app",
   "messagingSenderId": "802748398893",
-  "appId": "1:802748398893:web:f7074c0bdbceb0fe5ce7a4",
-  "measurementId": "",
-  "firestoreDatabaseId": "(default)",
-  "oAuthClientId": "",
+  "measurementId": "G-4YTV0SC3VC",
+  "oAuthClientId": "802748398893-s1t7evecgbtotbsu9j7vc4rjctlih0n8.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }
