@@ -46,6 +46,43 @@
       },
       "required": ["id", "conversationId", "sender", "text"]
     },
+    "LearningMemory": {
+      "title": "Learning Memory",
+      "description": "Student-owned NOVA mentor personalisation preferences and revision topics",
+      "type": "object",
+      "properties": {
+        "preferredStyle": {
+          "type": "string",
+          "enum": ["simple", "analogies", "rigorous", "socratic"],
+          "description": "Preferred explanation style for AI mentor responses"
+        },
+        "programmingLanguage": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Current primary programming language preference"
+        },
+        "careerObjective": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Student target career role or interest"
+        },
+        "revisionTopics": {
+          "type": "array",
+          "description": "Bounded list of saved revision topics (up to 30 entries)"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether personalisation memory is active"
+        },
+        "lastUpdated": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64,
+          "description": "ISO timestamp of last preference update"
+        }
+      },
+      "required": ["preferredStyle", "programmingLanguage", "careerObjective", "enabled"]
+    },
     "ProjectSubmission": {
       "title": "Project Submission",
       "description": "Student practical and project submissions for review",
@@ -54,12 +91,25 @@
         "id": { "type": "string", "maxLength": 128 },
         "projectId": { "type": "string", "maxLength": 128 },
         "projectTitle": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
         "studentUid": { "type": "string", "maxLength": 128 },
         "studentName": { "type": "string", "maxLength": 100 },
         "repoUrl": { "type": "string", "maxLength": 500 },
-        "status": { "type": "string", "maxLength": 50 },
+        "liveUrl": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Submitted", "Pending Review", "Resubmitted", "Changes Requested", "Verified", "Rejected"],
+          "maxLength": 50
+        },
+        "notes": { "type": "string", "maxLength": 5000 },
         "description": { "type": "string", "maxLength": 5000 },
-        "testingEvidence": { "type": "string", "maxLength": 5000 }
+        "testingEvidence": { "type": "string", "maxLength": 5000 },
+        "completedMilestones": { "type": "array" },
+        "submittedAt": { "type": "string", "maxLength": 64 },
+        "reviewerFeedback": { "type": "string", "maxLength": 5000 },
+        "reviewerScore": { "type": "number" },
+        "reviewedAt": { "type": "string", "maxLength": 64 },
+        "reviewerUid": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "projectId", "studentUid", "status"]
     }
@@ -76,6 +126,10 @@
     "/users/{userId}/mentorConversations/{conversationId}/messages/{messageId}": {
       "schema": "MentorMessage",
       "description": "Messages within a mentor conversation"
+    },
+    "/users/{userId}/learningMemory/{docId}": {
+      "schema": "LearningMemory",
+      "description": "User-owned NOVA learning memory and personalisation preferences"
     },
     "/submissions/{submissionId}": {
       "schema": "ProjectSubmission",

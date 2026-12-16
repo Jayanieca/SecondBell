@@ -7,6 +7,8 @@ import {
   ExternalLink,
   Filter,
   FolderGit2,
+  Inbox,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldAlert,
@@ -22,6 +24,7 @@ import {
   getDoc,
   setDoc,
   query,
+  where,
   orderBy,
   limit,
 } from '../../utils/firebase';
@@ -49,66 +52,6 @@ export interface SubmissionRecord {
   reviewerUid?: string;
 }
 
-// Built-in sample submissions for immediate demonstration / evaluator review
-const SAMPLE_SUBMISSIONS: SubmissionRecord[] = [
-  {
-    id: 'sub-sample-1',
-    studentUid: 'sample-student-1',
-    studentName: 'Aarav Sharma (SB-78A9B)',
-    projectId: 'p3-log-analyzer',
-    projectTitle: 'Distributed Server Log Analyzer',
-    category: 'Programming',
-    repoUrl: 'https://github.com/aarav-sharma/log-analyzer-py',
-    liveUrl: 'https://log-analyzer-preview.vercel.app',
-    notes:
-      'Implemented multithreaded regex parsing with sliding window error burst detection and HTML report generation.',
-    testingEvidence:
-      '14/14 unit tests passed. Successfully processed 1.2GB sample apache log file in 4.3 seconds with zero memory leaks.',
-    completedMilestones: [0, 1, 2, 3],
-    status: 'Pending Review',
-    submittedAt: '2026-12-14T14:30:00Z',
-  },
-  {
-    id: 'sub-sample-2',
-    studentUid: 'sample-student-2',
-    studentName: 'Priya Patel (SB-44C1D)',
-    projectId: 'd3-memory-cache',
-    projectTitle: 'LRU & LFU Cache Engine with TTL',
-    category: 'DSA',
-    repoUrl: 'https://github.com/priya-patel/cpp-memory-cache',
-    notes:
-      'O(1) amortized hash map + doubly linked list with atomic thread locking for safe multi-core access.',
-    testingEvidence:
-      'Stress tested with 1,000,000 random get/put operations across 8 worker threads without concurrency deadlock.',
-    completedMilestones: [0, 1, 2],
-    status: 'Changes Requested',
-    submittedAt: '2026-12-13T09:15:00Z',
-    reviewerFeedback:
-      'Excellent core doubly-linked list. Please add TTL expiration eviction tests before full verification.',
-    reviewerScore: 78,
-  },
-  {
-    id: 'sub-sample-3',
-    studentUid: 'sample-student-3',
-    studentName: 'Devan Nair (SB-92F3E)',
-    projectId: 's8-capstone-builder',
-    projectTitle: 'Real-Time Collaborative Code Playground',
-    category: 'Software Builder',
-    repoUrl: 'https://github.com/devan-nair/collab-code-studio',
-    liveUrl: 'https://collab-code-studio.web.app',
-    notes:
-      'Built with WebSocket synchronization, Dockerized Python sandbox runner, and JWT authentication.',
-    testingEvidence:
-      'Full suite of integration tests using Vitest and Playwright. 94% statement coverage across API controllers.',
-    completedMilestones: [0, 1, 2, 3, 4],
-    status: 'Verified',
-    submittedAt: '2026-12-11T16:00:00Z',
-    reviewerFeedback:
-      'Exceptional architectural maturity. Comprehensive sandboxing and clean WebSocket reconnect recovery.',
-    reviewerScore: 96,
-  },
-];
-
 interface ReviewerWorkspacePageProps {
   user: UserProfile;
 }
@@ -118,11 +61,13 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
   const { showToast } = useToast();
 
   const [isAuthorizedReviewer, setIsAuthorizedReviewer] = useState<boolean>(false);
-  const [evaluatorBypass, setEvaluatorBypass] = useState<boolean>(true);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
 
-  const [submissions, setSubmissions] = useState<SubmissionRecord[]>(SAMPLE_SUBMISSIONS);
-  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string>(SAMPLE_SUBMISSIONS[0].id);
+  const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string>('');
+  const [loadingSubmissions, setLoadingSubmissions] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
@@ -145,51 +90,101 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
 
   // Check if current user is provisioned in Firestore reviewers/{uid}
   useEffect(() => {
+    let cancelled = false;
     async function checkReviewerRole() {
       if (!user.uid) {
-        setIsAuthorizedReviewer(false);
-        setCheckingAuth(false);
+        if (!cancelled) {
+          setIsAuthorizedReviewer(false);
+          setCheckingAuth(false);
+        }
         return;
       }
 
+      setCheckingAuth(true);
       try {
         const reviewerDoc = await getDoc(doc(db, 'reviewers', user.uid));
-        setIsAuthorizedReviewer(reviewerDoc.exists());
+        if (!cancelled) {
+          setIsAuthorizedReviewer(reviewerDoc.exists());
+        }
       } catch {
-        setIsAuthorizedReviewer(false);
+        if (!cancelled) {
+          setIsAuthorizedReviewer(false);
+        }
       } finally {
-        setCheckingAuth(false);
+        if (!cancelled) {
+          setCheckingAuth(false);
+        }
       }
     }
 
     void checkReviewerRole();
+    return () => {
+      cancelled = true;
+    };
   }, [user.uid]);
 
-  // Load submissions from Firestore collection
+  // Load genuine submissions from Firestore according to verified access level
   useEffect(() => {
+    let cancelled = false;
     async function loadFirestoreSubmissions() {
+      if (checkingAuth) return;
+
+      if (!user.uid) {
+        setSubmissions([]);
+        setSelectedSubmissionId('');
+        setLoadError(null);
+        setLoadingSubmissions(false);
+        return;
+      }
+
+      setLoadingSubmissions(true);
+      setLoadError(null);
+
       try {
-        const q = query(collection(db, 'submissions'), orderBy('submittedAt', 'desc'), limit(50));
+        const q = isAuthorizedReviewer
+          ? query(collection(db, 'submissions'), orderBy('submittedAt', 'desc'), limit(50))
+          : query(
+              collection(db, 'submissions'),
+              where('studentUid', '==', user.uid),
+              limit(50)
+            );
         const snap = await getDocs(q);
         const cloudList: SubmissionRecord[] = [];
         snap.forEach((d) => {
           cloudList.push({ id: d.id, ...(d.data() as Omit<SubmissionRecord, 'id'>) });
         });
+        cloudList.sort(
+          (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+        );
 
-        if (cloudList.length > 0) {
-          // Merge with sample submissions so evaluation is always immediately testable
-          const merged = [...cloudList, ...SAMPLE_SUBMISSIONS.filter((s) => !cloudList.some((c) => c.id === s.id))];
-          setSubmissions(merged);
-          setSelectedSubmissionId(merged[0].id);
+        if (!cancelled) {
+          setSubmissions(cloudList);
+          setSelectedSubmissionId((prev) =>
+            prev && cloudList.some((c) => c.id === prev) ? prev : (cloudList[0]?.id ?? '')
+          );
         }
-      } catch (err) {
-        // Fall back to sample submissions for local testing
-        console.warn('Could not query submissions collection, using test roster:', err);
+      } catch (err: unknown) {
+        if (!cancelled) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : 'Unable to load submissions from Cloud Firestore.';
+          setLoadError(msg);
+          setSubmissions([]);
+          setSelectedSubmissionId('');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingSubmissions(false);
+        }
       }
     }
 
     void loadFirestoreSubmissions();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [user.uid, isAuthorizedReviewer, checkingAuth, reloadNonce]);
 
   const activeSubmission = submissions.find((s) => s.id === selectedSubmissionId) || submissions[0];
 
@@ -217,24 +212,31 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
 
   const handleUpdateStatus = async (newStatus: ProjectStatus) => {
     if (!activeSubmission) return;
-    setProcessing(true);
+    if (!isAuthorizedReviewer || !user.uid) {
+      showToast(
+        'Reviewer Access Required',
+        'Only authorized reviewers provisioned in Firestore can update verification status.',
+        'warning'
+      );
+      return;
+    }
 
+    setProcessing(true);
     const now = new Date().toISOString();
-    const updatedRecord: SubmissionRecord = {
-      ...activeSubmission,
+    const reviewerPatch = {
       status: newStatus,
-      reviewerFeedback: feedback.trim(),
+      reviewerFeedback: feedback.trim().slice(0, 5000),
       reviewerScore: totalScore,
       reviewedAt: now,
-      reviewerUid: user.uid || 'evaluator-session',
+      reviewerUid: user.uid,
     };
 
     try {
-      // If user is authenticated and submission exists in Firestore, update it
-      if (user.uid && !activeSubmission.id.startsWith('sub-sample-')) {
-        await setDoc(doc(db, 'submissions', activeSubmission.id), updatedRecord, { merge: true });
-      }
-
+      await setDoc(doc(db, 'submissions', activeSubmission.id), reviewerPatch, { merge: true });
+      const updatedRecord: SubmissionRecord = {
+        ...activeSubmission,
+        ...reviewerPatch,
+      };
       setSubmissions((prev) => prev.map((s) => (s.id === activeSubmission.id ? updatedRecord : s)));
       showToast(
         `Submission ${newStatus}`,
@@ -289,21 +291,9 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
                 </span>
               ) : (
                 <span className="font-semibold text-[#22D3EE] flex items-center gap-1.5">
-                  <Award className="h-3.5 w-3.5" /> Evaluator / Studio Mode
+                  <Award className="h-3.5 w-3.5" /> {user.uid ? 'Student View (Read-Only)' : 'Sign In Required'}
                 </span>
               )}
-            </div>
-
-            <div className="flex items-center gap-2 text-[11px] font-mono text-[#A8B3CF]">
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={evaluatorBypass}
-                  onChange={(e) => setEvaluatorBypass(e.target.checked)}
-                  className="rounded accent-[#8B5CF6]"
-                />
-                <span>Enable Demo Scoring</span>
-              </label>
             </div>
           </div>
         </div>
@@ -382,42 +372,96 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
 
           {/* Submission Items List */}
           <div className="space-y-2.5 max-h-[620px] overflow-y-auto pr-1">
-            {filteredSubmissions.map((sub) => {
-              const active = sub.id === activeSubmission?.id;
-              const statusColor =
-                sub.status === 'Verified'
-                  ? 'text-[#64F4C3] border-[#64F4C3]/40 bg-[#64F4C3]/10'
-                  : sub.status === 'Changes Requested'
-                  ? 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#FBBF24]/10'
-                  : 'text-[#22D3EE] border-[#22D3EE]/40 bg-[#22D3EE]/10';
-
-              return (
-                <button
-                  key={sub.id}
-                  type="button"
-                  onClick={() => setSelectedSubmissionId(sub.id)}
-                  className={`w-full text-left rounded-xl border p-3.5 transition-all ${
-                    active
-                      ? 'border-[#8B5CF6] bg-[#17203A] shadow-[0_4px_16px_rgba(139,92,246,0.15)]'
-                      : 'border-[#A8B3CF]/15 bg-[#0A0F1E] hover:border-[#A8B3CF]/30'
-                  }`}
+            {loadingSubmissions || checkingAuth ? (
+              <div className="sb-card p-6 text-center space-y-2 text-xs text-[#A8B3CF]">
+                <RefreshCw className="h-5 w-5 animate-spin text-[#22D3EE] mx-auto" />
+                <p className="m-0">Loading verified submissions from Cloud Firestore...</p>
+              </div>
+            ) : loadError ? (
+              <div className="sb-card border-[#EF4444]/35 bg-[#EF4444]/5 p-5 text-center space-y-3">
+                <ShieldAlert className="h-6 w-6 text-[#FCA5A5] mx-auto" />
+                <div className="space-y-1">
+                  <h4 className="m-0 text-sm font-bold text-[#F8FAFC]">Database Connection Error</h4>
+                  <p className="m-0 text-xs text-[#FCA5A5] leading-relaxed">{loadError}</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setReloadNonce((n) => n + 1)}
                 >
-                  <div className="flex items-center justify-between text-[11px] font-mono">
-                    <span className="text-[#A8B3CF]">{sub.category}</span>
-                    <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${statusColor}`}>
-                      {sub.status}
-                    </span>
-                  </div>
-                  <h4 className="mt-1 font-bold text-[#F8FAFC] text-sm truncate">{sub.projectTitle}</h4>
-                  <div className="mt-1 flex items-center justify-between text-xs text-[#A8B3CF]">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <User className="h-3 w-3 text-[#22D3EE]" /> {sub.studentName}
-                    </span>
-                    <span className="text-[10px] font-mono">{new Date(sub.submittedAt).toLocaleDateString()}</span>
-                  </div>
-                </button>
-              );
-            })}
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Retry</span>
+                </Button>
+              </div>
+            ) : !user.uid ? (
+              <div className="sb-card p-6 text-center space-y-3">
+                <Inbox className="h-7 w-7 text-[#A8B3CF] mx-auto" />
+                <div className="space-y-1">
+                  <h4 className="m-0 text-sm font-bold text-[#F8FAFC]">Sign In to View Submissions</h4>
+                  <p className="m-0 text-xs text-[#A8B3CF]">
+                    Authenticate to inspect your submitted projects or review assigned student queues.
+                  </p>
+                </div>
+              </div>
+            ) : filteredSubmissions.length === 0 ? (
+              <div className="sb-card p-6 text-center space-y-3">
+                <Inbox className="h-7 w-7 text-[#64F4C3] mx-auto" />
+                <div className="space-y-1">
+                  <h4 className="m-0 text-sm font-bold text-[#F8FAFC]">No Submissions Yet</h4>
+                  <p className="m-0 text-xs text-[#A8B3CF]">
+                    {submissions.length === 0
+                      ? 'No real project submissions are currently stored in the database queue.'
+                      : 'No submissions match your active search or filter criteria.'}
+                  </p>
+                </div>
+                {submissions.length === 0 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => navigate('/projects')}
+                  >
+                    Open Project Arena
+                  </Button>
+                )}
+              </div>
+            ) : (
+              filteredSubmissions.map((sub) => {
+                const active = sub.id === activeSubmission?.id;
+                const statusColor =
+                  sub.status === 'Verified'
+                    ? 'text-[#64F4C3] border-[#64F4C3]/40 bg-[#64F4C3]/10'
+                    : sub.status === 'Changes Requested'
+                    ? 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#FBBF24]/10'
+                    : 'text-[#22D3EE] border-[#22D3EE]/40 bg-[#22D3EE]/10';
+
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setSelectedSubmissionId(sub.id)}
+                    className={`w-full text-left rounded-xl border p-3.5 transition-all ${
+                      active
+                        ? 'border-[#8B5CF6] bg-[#17203A] shadow-[0_4px_16px_rgba(139,92,246,0.15)]'
+                        : 'border-[#A8B3CF]/15 bg-[#0A0F1E] hover:border-[#A8B3CF]/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-[#A8B3CF]">{sub.category}</span>
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${statusColor}`}>
+                        {sub.status}
+                      </span>
+                    </div>
+                    <h4 className="mt-1 font-bold text-[#F8FAFC] text-sm truncate">{sub.projectTitle}</h4>
+                    <div className="mt-1 flex items-center justify-between text-xs text-[#A8B3CF]">
+                      <span className="flex items-center gap-1.5 truncate">
+                        <User className="h-3 w-3 text-[#22D3EE]" /> {sub.studentName}
+                      </span>
+                      <span className="text-[10px] font-mono">{new Date(sub.submittedAt).toLocaleDateString()}</span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
           </div>
         </section>
 
@@ -594,7 +638,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
                   <Button
                     variant="danger"
                     size="sm"
-                    disabled={processing}
+                    disabled={processing || !isAuthorizedReviewer}
                     onClick={() => handleUpdateStatus('Rejected')}
                   >
                     <XCircle className="h-4 w-4" />
@@ -605,7 +649,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
                     <Button
                       variant="secondary"
                       size="sm"
-                      disabled={processing}
+                      disabled={processing || !isAuthorizedReviewer}
                       onClick={() => handleUpdateStatus('Changes Requested')}
                     >
                       <RotateCcw className="h-4 w-4" />
@@ -615,7 +659,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
                     <Button
                       variant="primary"
                       size="sm"
-                      disabled={processing || totalScore < 60}
+                      disabled={processing || !isAuthorizedReviewer || totalScore < 60}
                       onClick={() => handleUpdateStatus('Verified')}
                     >
                       <CheckCircle2 className="h-4 w-4" />

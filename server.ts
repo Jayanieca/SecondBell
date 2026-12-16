@@ -4,6 +4,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { createServer as createViteServer } from 'vite';
 
 dotenv.config();
@@ -59,24 +61,102 @@ async function startServer() {
     });
   });
 
-  // Backend auth/session descriptor verifying Firebase ID token
-  app.get('/api/auth/session', (req, res) => {
+  const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
+  let firebaseProjectId = '';
+  try {
+    if (fs.existsSync(firebaseConfigPath)) {
+      const cfg = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
+        projectId?: string;
+      };
+      firebaseProjectId = typeof cfg.projectId === 'string' ? cfg.projectId.trim() : '';
+    }
+  } catch {
+    firebaseProjectId = '';
+  }
+
+  // Initialize Firebase Admin SDK with projectId only (verifyIdToken requires no IAM role)
+  const adminApp =
+    firebaseProjectId && firebaseProjectId !== 'remixed-project-id'
+      ? getApps().length
+        ? getApp()
+        : initializeApp({ projectId: firebaseProjectId })
+      : null;
+
+  // Backend auth/session verification using Firebase Admin SDK verifyIdToken()
+  app.get('/api/auth/session', async (req, res) => {
     const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
-      if (token && token.length > 10) {
-        res.json({
-          authenticated: true,
-          mode: 'firebase_auth',
-          message: 'Authenticated via secure Firebase ID token.',
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.json({
+        authenticated: false,
+        mode: 'guest_local',
+        message: 'Guest local persistence active.',
+      });
+      return;
+    }
+
+    const token = authHeader.slice(7).trim();
+    if (!token) {
+      res.status(401).json({
+        authenticated: false,
+        mode: 'invalid_token',
+        code: 'MISSING_TOKEN',
+        message: 'Missing Firebase ID token.',
+      });
+      return;
+    }
+
+    if (!adminApp) {
+      res.status(503).json({
+        authenticated: false,
+        mode: 'verification_unavailable',
+        code: 'ADMIN_NOT_CONFIGURED',
+        message: 'Firebase Admin verification is not configured.',
+      });
+      return;
+    }
+
+    try {
+      const decoded = await getAuth(adminApp).verifyIdToken(token);
+      res.json({
+        authenticated: true,
+        mode: 'firebase_auth',
+        uid: decoded.uid,
+        email: decoded.email ?? null,
+        emailVerified: Boolean(decoded.email_verified),
+        authTime: decoded.auth_time,
+        expiresAt: decoded.exp,
+        message: 'Authenticated via verified Firebase Admin ID token.',
+      });
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/id-token-expired') {
+        res.status(401).json({
+          authenticated: false,
+          mode: 'expired_token',
+          code: 'TOKEN_EXPIRED',
+          message: 'Firebase ID token has expired. Please refresh your session or sign in again.',
         });
         return;
       }
+      res.status(401).json({
+        authenticated: false,
+        mode: 'invalid_token',
+        code: 'INVALID_TOKEN',
+        message: 'Invalid Firebase ID token.',
+      });
     }
+  });
+
+  // Stateless logout acknowledgment (Firebase JWT sessions are cleared client-side)
+  app.post('/api/auth/logout', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       authenticated: false,
       mode: 'guest_local',
-      message: 'Guest local persistence active.',
+      message: 'Session cleared. Returned to guest local mode.',
     });
   });
 
@@ -114,8 +194,10 @@ async function startServer() {
 
     if (!apiKey) {
       res.json({
-        configured: true,
-        model: 'gemini-3.5-flash-lite (synthesized advisor)',
+        configured: false,
+        live: false,
+        fallback: true,
+        model: 'fallback-study-advisor',
         levelId: matchedLevel.id,
         reply: generateSmartFallbackReply(),
       });
@@ -144,10 +226,10 @@ async function startServer() {
 
       const interaction = await Promise.race([
         ai.interactions.create({
-          model: 'gemini-3.5-flash-lite',
+          model: 'gemini-4-hydrogen',
           system_instruction: systemInstruction,
           input: contextBlock,
-          generation_config: { thinking_level: 'minimal' },
+          generation_config: { thinking_level: 'low' },
           store: false,
         }),
         new Promise<never>((_, reject) =>
@@ -159,7 +241,9 @@ async function startServer() {
       if (!answer) {
         res.json({
           configured: true,
-          model: 'gemini-3.5-flash-lite (synthesized advisor)',
+          live: false,
+          fallback: true,
+          model: 'fallback-study-advisor',
           levelId: matchedLevel.id,
           reply: generateSmartFallbackReply(),
         });
@@ -168,14 +252,18 @@ async function startServer() {
 
       res.json({
         configured: true,
-        model: 'gemini-3.5-flash-lite',
+        live: true,
+        fallback: false,
+        model: 'gemini-4-hydrogen',
         levelId: matchedLevel.id,
         reply: answer,
       });
     } catch {
       res.json({
         configured: true,
-        model: 'gemini-3.5-flash-lite (synthesized advisor)',
+        live: false,
+        fallback: true,
+        model: 'fallback-study-advisor',
         levelId: matchedLevel.id,
         reply: generateSmartFallbackReply(),
       });
@@ -234,8 +322,10 @@ async function startServer() {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       res.json({
-        configured: true,
-        model: 'gemini-3.5-flash-lite (synthesized advisor)',
+        configured: false,
+        live: false,
+        fallback: true,
+        model: 'fallback-study-advisor',
         advice: generateSmartRoadmapFallback(),
       });
       return;
@@ -283,10 +373,10 @@ async function startServer() {
 
       const interaction = await Promise.race([
         ai.interactions.create({
-          model: 'gemini-3.5-flash-lite',
+          model: 'gemini-4-hydrogen',
           system_instruction: systemInstruction,
           input: prompt,
-          generation_config: { thinking_level: 'minimal' },
+          generation_config: { thinking_level: 'low' },
           store: false,
         }),
         new Promise<never>((_, reject) =>
@@ -299,7 +389,9 @@ async function startServer() {
       if (!jsonMatch) {
         res.json({
           configured: true,
-          model: 'gemini-3.5-flash-lite (synthesized advisor)',
+          live: false,
+          fallback: true,
+          model: 'fallback-study-advisor',
           advice: generateSmartRoadmapFallback(),
         });
         return;
@@ -324,7 +416,9 @@ async function startServer() {
       if (!strategySummary || !careerRelevance) {
         res.json({
           configured: true,
-          model: 'gemini-3.5-flash-lite (synthesized advisor)',
+          live: false,
+          fallback: true,
+          model: 'fallback-study-advisor',
           advice: generateSmartRoadmapFallback(),
         });
         return;
@@ -355,7 +449,9 @@ async function startServer() {
 
       res.json({
         configured: true,
-        model: 'gemini-3.5-flash-lite',
+        live: true,
+        fallback: false,
+        model: 'gemini-4-hydrogen',
         advice: {
           strategySummary,
           careerRelevance,
@@ -367,7 +463,9 @@ async function startServer() {
     } catch {
       res.json({
         configured: true,
-        model: 'gemini-3.5-flash-lite (synthesized advisor)',
+        live: false,
+        fallback: true,
+        model: 'fallback-study-advisor',
         advice: generateSmartRoadmapFallback(),
       });
     }

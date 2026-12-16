@@ -18,6 +18,7 @@ import {
   db,
   collection,
   doc,
+  getDoc,
   getDocs,
   setDoc,
   deleteDoc,
@@ -105,6 +106,64 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const activeUid = user.uid;
+
+  // 0. Load Learning Memory from Firestore when authenticated (preserving existing cloud records)
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadLearningMemory() {
+      if (!activeUid) return;
+      try {
+        const memRef = doc(db, 'users', activeUid, 'learningMemory', 'preferences');
+        const snap = await getDoc(memRef);
+        if (!isCancelled && snap.exists()) {
+          const data = snap.data() as Partial<NovaLearningMemory>;
+          const validStyle =
+            data.preferredStyle === 'simple' ||
+            data.preferredStyle === 'analogies' ||
+            data.preferredStyle === 'rigorous' ||
+            data.preferredStyle === 'socratic'
+              ? data.preferredStyle
+              : DEFAULT_MEMORY.preferredStyle;
+          const loaded: NovaLearningMemory = {
+            preferredStyle: validStyle,
+            programmingLanguage:
+              typeof data.programmingLanguage === 'string' && data.programmingLanguage.trim()
+                ? data.programmingLanguage.trim().slice(0, 60)
+                : DEFAULT_MEMORY.programmingLanguage,
+            careerObjective:
+              typeof data.careerObjective === 'string' && data.careerObjective.trim()
+                ? data.careerObjective.trim().slice(0, 100)
+                : user.role || DEFAULT_MEMORY.careerObjective,
+            revisionTopics: Array.isArray(data.revisionTopics)
+              ? data.revisionTopics
+                  .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+                  .map((t) => t.trim().slice(0, 80))
+                  .slice(0, 30)
+              : [],
+            enabled: typeof data.enabled === 'boolean' ? data.enabled : true,
+            lastUpdated:
+              typeof data.lastUpdated === 'string'
+                ? data.lastUpdated.slice(0, 64)
+                : new Date().toISOString(),
+          };
+          setLearningMemory(loaded);
+          try {
+            window.localStorage.setItem(GUEST_MEMORY_KEY, JSON.stringify(loaded));
+          } catch {
+            // ignore cache write failure
+          }
+        }
+      } catch (err) {
+        console.warn('Firestore learningMemory load error, retaining local memory:', err);
+      }
+    }
+
+    void loadLearningMemory();
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeUid, user.role]);
 
   // 1. Initial Load of Conversations based on Auth State
   useEffect(() => {
@@ -526,7 +585,28 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   const updateLearningMemory = useCallback(
     (updates: Partial<NovaLearningMemory>) => {
       setLearningMemory((prev) => {
-        const next = { ...prev, ...updates, lastUpdated: new Date().toISOString() };
+        const nextStyle =
+          updates.preferredStyle === 'simple' ||
+          updates.preferredStyle === 'analogies' ||
+          updates.preferredStyle === 'rigorous' ||
+          updates.preferredStyle === 'socratic'
+            ? updates.preferredStyle
+            : prev.preferredStyle;
+        const next: NovaLearningMemory = {
+          preferredStyle: nextStyle,
+          programmingLanguage: (updates.programmingLanguage ?? prev.programmingLanguage)
+            .trim()
+            .slice(0, 60),
+          careerObjective: (updates.careerObjective ?? prev.careerObjective)
+            .trim()
+            .slice(0, 100),
+          revisionTopics: (updates.revisionTopics ?? prev.revisionTopics)
+            .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+            .map((t) => t.trim().slice(0, 80))
+            .slice(0, 30),
+          enabled: typeof updates.enabled === 'boolean' ? updates.enabled : prev.enabled,
+          lastUpdated: new Date().toISOString(),
+        };
         try {
           window.localStorage.setItem(GUEST_MEMORY_KEY, JSON.stringify(next));
         } catch {
@@ -544,7 +624,11 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   );
 
   const clearLearningMemory = useCallback(() => {
-    const fresh = { ...DEFAULT_MEMORY, careerObjective: user.role || 'Software Engineer' };
+    const fresh: NovaLearningMemory = {
+      ...DEFAULT_MEMORY,
+      careerObjective: (user.role || 'Software Engineer').slice(0, 100),
+      lastUpdated: new Date().toISOString(),
+    };
     setLearningMemory(fresh);
     try {
       window.localStorage.removeItem(GUEST_MEMORY_KEY);
