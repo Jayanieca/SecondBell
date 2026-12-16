@@ -1,15 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useLearningJourney } from '../../context/LearningJourneyContext';
 import type { UserProfile } from '../../types/curriculum';
+import { consumePendingRedirect, setPendingRedirect } from '../../utils/authRedirect';
 import { resolveVisualMode } from '../../utils/visualModes';
 import { AmbientEnvironment } from '../environment/AmbientEnvironment';
 import { MobileBottomNav } from '../common/MobileBottomNav';
 import { NovaFloatingWidget } from '../mentor/NovaFloatingWidget';
+import { Breadcrumbs } from './Breadcrumbs';
 import { Footer } from './Footer';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
+
+const AuthModal = lazy(() =>
+  import('../auth/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
 
 interface AppLayoutProps {
   user: UserProfile;
@@ -30,8 +36,11 @@ export function AppLayout({
 }: AppLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const location = useLocation();
-  const { celebrating } = useLearningJourney();
+  const navigate = useNavigate();
+  const { celebrating, nextAction } = useLearningJourney();
 
   useEffect(() => {
     const syncVisibility = () => {
@@ -63,9 +72,21 @@ export function AppLayout({
     isActiveAssessment ||
     visual.mode.id === 'focus' ||
     location.pathname === '/about' ||
+    location.pathname === '/how-it-works' ||
     location.pathname.startsWith('/quest/') ||
     location.pathname.startsWith('/arena') ||
     location.pathname.startsWith('/boss');
+
+  const handleOpenAuth = (mode: 'login' | 'register' = 'login') => {
+    const continueDestination = user.created ? nextAction.to : '/character';
+    if (!isLanding && location.pathname !== '/') {
+      setPendingRedirect(`${location.pathname}${location.search}`);
+    } else {
+      setPendingRedirect(continueDestination);
+    }
+    setAuthMode(mode);
+    setAuthModalOpen(true);
+  };
 
   if (isCharacterStudio) {
     return (
@@ -104,6 +125,7 @@ export function AppLayout({
           cloudSyncStatus={cloudSyncStatus}
           lastSyncedAt={lastSyncedAt}
           onLogout={onLogout}
+          onOpenAuth={handleOpenAuth}
         />
 
         <AnimatePresence>
@@ -123,7 +145,12 @@ export function AppLayout({
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                 className="fixed inset-y-0 left-0 z-10 w-[290px] overflow-y-auto border-r border-[#A8B3CF]/15 bg-[#060A14]/95 p-4 backdrop-blur-xl"
               >
-                <Sidebar user={user} onNavigate={() => setMobileMenuOpen(false)} />
+                <Sidebar
+                  user={user}
+                  onNavigate={() => setMobileMenuOpen(false)}
+                  onOpenAuth={handleOpenAuth}
+                  onLogout={onLogout}
+                />
               </motion.div>
             </div>
           )}
@@ -131,6 +158,11 @@ export function AppLayout({
 
         {isLanding || isWorldMapRoute ? (
           <main id="main-content" tabIndex={-1} className="w-full flex-1">
+            {isWorldMapRoute && (
+              <div className="mx-auto max-w-[1400px] px-4 pt-5 sm:px-6">
+                <Breadcrumbs />
+              </div>
+            )}
             {children}
           </main>
         ) : (
@@ -146,12 +178,15 @@ export function AppLayout({
                     user={user}
                     collapsed={sidebarCollapsed}
                     onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
+                    onOpenAuth={handleOpenAuth}
+                    onLogout={onLogout}
                   />
                 </div>
               </div>
             )}
 
             <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-16 lg:pb-0">
+              <Breadcrumbs />
               <motion.div
                 key={location.pathname}
                 initial={
@@ -171,9 +206,39 @@ export function AppLayout({
           </div>
         )}
 
-        {!isWorldMapRoute && <Footer memoryOnly={memoryOnly} />}
+        {!isWorldMapRoute && (
+          <Footer memoryOnly={memoryOnly} isAuthenticated={Boolean(user.uid)} />
+        )}
         {!isLanding && !isWorldMapRoute && <NovaFloatingWidget user={user} />}
-        <MobileBottomNav user={user} />
+        <MobileBottomNav
+          user={user}
+          onOpenAuth={handleOpenAuth}
+          onLogout={onLogout}
+        />
+
+        {authModalOpen && (
+          <Suspense fallback={null}>
+            <AuthModal
+              open={authModalOpen}
+              initialMode={authMode}
+              onClose={() => setAuthModalOpen(false)}
+              onSuccess={(profile) => {
+                setAuthModalOpen(false);
+                const pending = consumePendingRedirect();
+                if (pending && pending !== location.pathname) {
+                  navigate(pending);
+                } else if (profile?.created && isLanding) {
+                  navigate('/dashboard');
+                }
+              }}
+              onContinueAsGuest={() => {
+                consumePendingRedirect();
+                setAuthModalOpen(false);
+              }}
+              localGuestProfile={user}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

@@ -23,6 +23,7 @@ const BossBattlePage = lazy(() => import('./components/pages/BossBattlePage').th
 const CharacterStudioPage = lazy(() => import('./components/pages/CharacterStudioPage').then((m) => ({ default: m.CharacterStudioPage })));
 const CodingArenaPage = lazy(() => import('./components/pages/CodingArenaPage').then((m) => ({ default: m.CodingArenaPage })));
 const DashboardPage = lazy(() => import('./components/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const HowItWorksPage = lazy(() => import('./components/pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })));
 const LearningQuestPage = lazy(() => import('./components/pages/LearningQuestPage').then((m) => ({ default: m.LearningQuestPage })));
 const PassportPage = lazy(() => import('./components/pages/PassportPage').then((m) => ({ default: m.PassportPage })));
 const ProjectArenaPage = lazy(() => import('./components/pages/ProjectArenaPage').then((m) => ({ default: m.ProjectArenaPage })));
@@ -103,7 +104,9 @@ function AppRoutes() {
     incrementArenaFailure,
     setLearningSectionProgress,
     dismissNovaTip,
+    markCelebrationSeen,
     setInterfaceModeOverride,
+    authReady,
     cloudSyncStatus,
     lastSyncedAt,
     logout,
@@ -134,6 +137,7 @@ function AppRoutes() {
   return (
     <LearningJourneyProvider
       user={user}
+      authReady={authReady}
       updateOnboardingState={updateOnboardingState}
       saveQuizDraft={saveQuizDraft}
       clearQuizDraft={clearQuizDraft}
@@ -141,6 +145,7 @@ function AppRoutes() {
       incrementArenaFailure={incrementArenaFailure}
       setLearningSectionProgress={setLearningSectionProgress}
       dismissNovaTip={dismissNovaTip}
+      markCelebrationSeen={markCelebrationSeen}
       setInterfaceModeOverride={setInterfaceModeOverride}
     >
       <NovaProvider user={user}>
@@ -164,6 +169,7 @@ function AppRoutes() {
             }
           />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/how-it-works" element={<HowItWorksPage user={user} />} />
         <Route
           path="/character"
           element={

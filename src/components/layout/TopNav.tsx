@@ -2,22 +2,23 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
+  ArrowRight,
+  Cloud,
+  CloudOff,
+  LogIn,
+  LogOut,
   Maximize2,
   Menu,
   Minimize2,
   Search,
-  UserCheck,
   Volume2,
   VolumeX,
   X,
-  Cloud,
-  CloudOff,
-  LogOut,
-  LogIn,
 } from 'lucide-react';
 import { useLearningJourney } from '../../context/LearningJourneyContext';
 import { getEarnedXp, getPlayerRank } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
+import { consumePendingRedirect, setPendingRedirect } from '../../utils/authRedirect';
 import { useSoundEngine } from '../../utils/soundEngine';
 import { BellLogo } from '../artwork/BellLogo';
 import { NotificationDrawer } from '../common/NotificationDrawer';
@@ -37,14 +38,14 @@ interface TopNavProps {
   cloudSyncStatus?: 'synced' | 'saving' | 'offline' | 'guest';
   lastSyncedAt?: string;
   onLogout?: () => void;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
 }
 
 const CENTER_LINKS = [
   { to: '/', label: 'Home', end: true },
-  { to: '/worlds', label: 'Worlds', end: false },
-  { to: '/roadmap', label: 'Career Paths', end: true },
-  { to: '/projects', label: 'Projects', end: true },
+  { to: '/worlds', label: 'Explore Worlds', end: false },
   { to: '/about', label: 'About', end: true },
+  { to: '/how-it-works', label: 'How It Works', end: true },
 ];
 
 export function TopNav({
@@ -54,17 +55,19 @@ export function TopNav({
   cloudSyncStatus = 'guest',
   lastSyncedAt,
   onLogout,
+  onOpenAuth,
 }: TopNavProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const isLanding = location.pathname === '/';
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   const { soundEnabled, toggleSound, playClick } = useSoundEngine();
-  const { setInterfaceModeOverride } = useLearningJourney();
+  const { nextAction, setInterfaceModeOverride } = useLearningJourney();
   const modeOverride = user.preferences.interfaceModeOverride ?? 'auto';
   const showModeToggle =
     location.pathname.startsWith('/quest/') ||
@@ -74,6 +77,8 @@ export function TopNav({
 
   const earnedXp = getEarnedXp(user);
   const rank = getPlayerRank(earnedXp);
+  const isAuthenticated = Boolean(user.uid);
+  const continueDestination = user.created ? nextAction.to : '/character';
 
   useEffect(() => {
     const onScroll = () => {
@@ -99,28 +104,44 @@ export function TopNav({
 
   const headerClasses = isLanding
     ? scrolled
-      ? 'fixed top-0 inset-x-0 z-40 border-b border-[#A8B3CF]/14 bg-[#060A14]/82 backdrop-blur-xl shadow-[0_12px_32px_-16px_rgba(2,6,18,0.88)] transition-all duration-300'
+      ? 'fixed top-0 inset-x-0 z-40 border-b border-[#A8B3CF]/14 bg-[#060A14]/84 backdrop-blur-xl shadow-[0_12px_32px_-16px_rgba(2,6,18,0.88)] transition-all duration-300'
       : 'fixed top-0 inset-x-0 z-40 border-b border-transparent bg-transparent transition-all duration-300'
-    : 'sticky top-0 z-40 border-b border-[#A8B3CF]/12 bg-[#060A14]/86 backdrop-blur-xl';
+    : 'sticky top-0 z-40 border-b border-[#A8B3CF]/12 bg-[#060A14]/88 backdrop-blur-xl';
+
+  const openSignIn = (mode: 'login' | 'register' = 'login') => {
+    playClick();
+    if (onOpenAuth) {
+      onOpenAuth(mode);
+      return;
+    }
+    if (!isLanding && location.pathname !== '/') {
+      setPendingRedirect(`${location.pathname}${location.search}`);
+    } else {
+      setPendingRedirect(continueDestination);
+    }
+    setAuthMode(mode);
+    setAuthModalOpen(true);
+  };
 
   return (
     <>
       <header className={headerClasses}>
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          {/* Left: Original SECOND BELL logo */}
+          {/* Left: Brand Lockup */}
           <div className="flex shrink-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onToggleMobileMenu}
-              aria-label={mobileMenuOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628]/75 text-[#F8FAFC] hover:border-[#22D3EE] lg:hidden"
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
+            {!isLanding && (
+              <button
+                type="button"
+                onClick={onToggleMobileMenu}
+                aria-label={mobileMenuOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628]/75 text-[#F8FAFC] hover:border-[#22D3EE] lg:hidden"
+              >
+                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </button>
+            )}
 
             <NavLink
               to="/"
-              state={{ explicitHome: true }}
               onClick={() => {
                 playClick();
                 if (isLanding) {
@@ -136,7 +157,7 @@ export function TopNav({
             </NavLink>
           </div>
 
-          {/* Centre: Clean single-line navigation links with smooth animated underline */}
+          {/* Centre: Clean Single-Row Links */}
           <nav
             className="hidden items-center gap-7 lg:flex"
             aria-label="Primary navigation"
@@ -145,14 +166,11 @@ export function TopNav({
               <NavLink
                 key={link.to}
                 to={link.to}
-                state={link.to === '/' ? { explicitHome: true } : undefined}
                 end={link.end}
                 onClick={() => playClick()}
                 className={({ isActive }) =>
-                  `relative whitespace-nowrap shrink-0 py-1.5 text-sm font-medium transition-colors duration-200 ${
-                    isActive
-                      ? 'text-[#F8FAFC]'
-                      : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
+                  `relative shrink-0 whitespace-nowrap py-1.5 text-sm font-medium transition-colors duration-200 ${
+                    isActive ? 'text-[#F8FAFC]' : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
                   }`
                 }
               >
@@ -176,15 +194,14 @@ export function TopNav({
             ))}
           </nav>
 
-          {/* Right: Sound control, Search (workspace), Notifications (workspace), Sign In / Guest Profile + Avatar */}
+          {/* Right: Clean Actions */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-            {/* Optional Web Audio Sound Control (Muted by default) */}
             <button
               type="button"
               onClick={toggleSound}
               aria-label={soundEnabled ? 'Mute ambient sound and effects' : 'Enable ambient sound and effects'}
               aria-pressed={soundEnabled}
-              title={soundEnabled ? 'Ambient Audio: On' : 'Ambient Audio: Off (Muted)'}
+              title={soundEnabled ? 'Ambient Audio: On' : 'Ambient Audio: Off'}
               className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                 soundEnabled
                   ? 'border-[#64F4C3]/55 bg-[#0E1628]/85 text-[#64F4C3]'
@@ -230,6 +247,7 @@ export function TopNav({
                     </span>
                   </button>
                 )}
+
                 <button
                   type="button"
                   onClick={() => setSearchModalOpen(true)}
@@ -246,110 +264,102 @@ export function TopNav({
               </>
             )}
 
-            {/* Cloud Sync Status Indicator */}
-            {user.uid ? (
-              <div className="hidden items-center gap-1.5 rounded-xl border border-[#A8B3CF]/15 bg-[#0E1628]/60 px-2.5 py-1 text-[11px] font-mono sm:flex" title={`Cloud Synced: ${lastSyncedAt || 'Active'}`}>
-                {cloudSyncStatus === 'synced' && (
-                  <>
-                    <Cloud className="h-3.5 w-3.5 text-[#64F4C3]" />
-                    <span className="text-[#64F4C3]">Synced</span>
-                  </>
+            {isAuthenticated ? (
+              <>
+                {!isLanding && (
+                  <span
+                    className="hidden h-9 items-center gap-1.5 rounded-xl border border-[#A8B3CF]/15 bg-[#0E1628]/70 px-2.5 font-mono text-[11px] sm:inline-flex"
+                    title={lastSyncedAt ? `Cloud synced at ${lastSyncedAt}` : 'Cloud sync active'}
+                  >
+                    {cloudSyncStatus === 'offline' ? (
+                      <CloudOff className="h-3.5 w-3.5 text-[#A8B3CF]" />
+                    ) : (
+                      <Cloud
+                        className={`h-3.5 w-3.5 ${
+                          cloudSyncStatus === 'saving' ? 'text-[#FBBF24]' : 'text-[#64F4C3]'
+                        }`}
+                      />
+                    )}
+                    <span className="text-[#CBD5E1]">
+                      {cloudSyncStatus === 'saving'
+                        ? 'Saving'
+                        : cloudSyncStatus === 'offline'
+                        ? 'Offline'
+                        : 'Synced'}
+                    </span>
+                  </span>
                 )}
-                {cloudSyncStatus === 'saving' && (
-                  <>
-                    <Cloud className="h-3.5 w-3.5 animate-pulse text-[#FBBF24]" />
-                    <span className="text-[#FBBF24]">Saving...</span>
-                  </>
-                )}
-                {cloudSyncStatus === 'offline' && (
-                  <>
-                    <CloudOff className="h-3.5 w-3.5 text-[#A8B3CF]" />
-                    <span className="text-[#A8B3CF]">Offline</span>
-                  </>
-                )}
-              </div>
-            ) : null}
 
-            {isLanding ? (
-              user.created ? (
+                {isLanding && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      navigate(continueDestination);
+                    }}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#64F4C3] to-[#22D3EE] px-4 text-xs font-bold text-[#050A14] transition-transform hover:-translate-y-0.5"
+                  >
+                    <span>Continue Learning</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
                     playClick();
-                    setAuthModalOpen(true);
+                    navigate(isLanding ? '/dashboard' : '/character');
                   }}
-                  className="flex max-w-[210px] shrink-0 items-center gap-2.5 rounded-xl border border-[#A8B3CF]/22 bg-[#0B1222]/75 py-1 pl-1.5 pr-3 text-left backdrop-blur-md transition-colors hover:border-[#64F4C3]/60"
+                  title={isLanding ? 'Open Dashboard' : 'Customize Explorer'}
+                  className="flex max-w-[190px] shrink-0 items-center gap-2 rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628] py-1 pr-2.5 pl-1 text-left transition-colors hover:border-[#22D3EE]"
                 >
                   <PlayerAvatar user={user} size="sm" />
-                  <div className="min-w-0">
+                  <div className="hidden min-w-0 sm:block">
                     <div className="truncate text-xs font-semibold text-[#F8FAFC]">
-                      {user.name}
+                      {user.created ? user.name : 'Explorer'}
                     </div>
                     <div className="truncate font-mono text-[10px] tabular-nums text-[#64F4C3]">
                       LV.{rank.level} · {earnedXp} XP
                     </div>
                   </div>
                 </button>
-              ) : (
+
                 <button
                   type="button"
                   onClick={() => {
                     playClick();
-                    setAuthModalOpen(true);
+                    onLogout?.();
                   }}
-                  className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-[#A8B3CF]/25 bg-[#0B1222]/65 px-3.5 text-xs font-medium text-[#F8FAFC] backdrop-blur-md transition-colors hover:border-[#64F4C3]/70 hover:text-[#64F4C3]"
+                  title="Sign Out"
+                  aria-label="Sign Out"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628]/75 text-[#A8B3CF] transition-colors hover:border-[#EF4444]/60 hover:text-[#EF4444]"
                 >
-                  <UserCheck className="h-3.5 w-3.5 text-[#64F4C3]" />
-                  <span>Guest Profile</span>
+                  <LogOut className="h-4 w-4" />
                 </button>
-              )
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  navigate('/character');
-                }}
-                className="flex max-w-[205px] shrink-0 items-center gap-2 rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628] py-1 pl-1 pr-2.5 text-left transition-colors hover:border-[#22D3EE]"
-              >
-                <PlayerAvatar user={user} size="sm" />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-semibold text-[#F8FAFC]">
-                    {user.created ? user.name : 'Create Explorer'}
-                  </div>
-                  <div className="truncate font-mono text-[10px] tabular-nums text-[#FBBF24]">
-                    LV.{rank.level} · {earnedXp} XP
-                  </div>
-                </div>
-              </button>
-            )}
+              <>
+                <button
+                  type="button"
+                  onClick={() => openSignIn('login')}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#A8B3CF]/25 bg-[#0B1222]/70 px-3.5 text-xs font-semibold text-[#F8FAFC] transition-colors hover:border-[#22D3EE] hover:text-[#64F4C3]"
+                >
+                  <LogIn className="h-3.5 w-3.5 text-[#22D3EE]" />
+                  <span>Sign In</span>
+                </button>
 
-            {/* Auth Action: Sign In or Log Out */}
-            {user.uid ? (
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  onLogout?.();
-                }}
-                title="Sign Out to Guest Mode"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A8B3CF]/20 bg-[#0E1628]/75 text-[#A8B3CF] transition-colors hover:border-[#EF4444]/60 hover:text-[#EF4444]"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  setAuthModalOpen(true);
-                }}
-                title="Sign in to save progress to cloud"
-                className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#64F4C3]/35 bg-[#64F4C3]/10 px-3 text-xs font-semibold text-[#64F4C3] transition-colors hover:bg-[#64F4C3]/20 sm:inline-flex"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>Cloud Sync</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    navigate(continueDestination);
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#64F4C3] to-[#22D3EE] px-4 text-xs font-bold text-[#050A14] transition-transform hover:-translate-y-0.5"
+                >
+                  <span>{user.created ? 'Continue Learning' : 'Get Started'}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -369,12 +379,21 @@ export function TopNav({
         <Suspense fallback={null}>
           <AuthModal
             open={authModalOpen}
+            initialMode={authMode}
             onClose={() => setAuthModalOpen(false)}
-            onSuccess={() => {
+            onSuccess={(profile) => {
               setAuthModalOpen(false);
-              window.location.reload();
+              const pending = consumePendingRedirect();
+              if (pending && pending !== location.pathname) {
+                navigate(pending);
+              } else if (profile?.created && isLanding) {
+                navigate('/dashboard');
+              }
             }}
-            onContinueAsGuest={() => setAuthModalOpen(false)}
+            onContinueAsGuest={() => {
+              consumePendingRedirect();
+              setAuthModalOpen(false);
+            }}
             localGuestProfile={user}
           />
         </Suspense>

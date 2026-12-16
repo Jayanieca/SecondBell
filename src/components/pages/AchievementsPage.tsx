@@ -4,6 +4,8 @@ import { ACHIEVEMENTS } from '../../data/loadCurriculum';
 import type { AchievementCategory, AchievementRarity, UserProfile } from '../../types/curriculum';
 import { AchievementBadge } from '../rpg/AchievementBadge';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/LoadingSkeleton';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
 
 interface AchievementsPageProps {
@@ -166,9 +168,24 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
           ))}
         </div>
       ) : (
-        <div className="sb-card p-8 text-center text-sm text-[#A8B3CF]">
-          No achievements match the selected filters.
-        </div>
+        <EmptyState
+          icon={<Award className="h-5 w-5" />}
+          title="No achievements match these filters"
+          description="Try clearing your category, rarity, or unlocked filter to view all milestone badges."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSelectedCategory('All');
+                setSelectedRarity('All');
+                setShowUnlockedOnly(false);
+              }}
+            >
+              Reset Filters
+            </Button>
+          }
+        />
       )}
     </div>
   );

@@ -423,7 +423,7 @@ export function LearnTab({
               </div>
               <Button variant="primary" onClick={onProceedToQuiz}>
                 <CheckCircle2 className="h-4 w-4" />
-                <span>Test Your Knowledge</span>
+                <span>Start Knowledge Check</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
@@ -457,7 +457,7 @@ export function LearnTab({
             </Button>
           ) : (
             <Button variant="primary" size="sm" onClick={onProceedToQuiz}>
-              <span>Test Your Knowledge</span>
+              <span>Start Knowledge Check</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}
@@ -470,7 +470,7 @@ export function LearnTab({
           <h3 className="text-sm font-bold text-[#F8FAFC]">
             Personal Study Notes ({level.id})
           </h3>
-          <span className="text-xs text-[#A8B3CF]">Saved automatically in browser</span>
+          <span className="text-xs text-[#A8B3CF]">Saved automatically</span>
         </div>
         <textarea
           rows={3}

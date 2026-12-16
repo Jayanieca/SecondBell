@@ -223,10 +223,10 @@ export function BossVictoryScreen({
 
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
             {user ? (
-              <ContinueAdventureButton labelOverride="Continue Adventure" />
+              <ContinueAdventureButton labelOverride="Continue Your Journey" />
             ) : (
               <Button variant="primary" onClick={onContinueJourney}>
-                <span>{nextLevelTitle ? `Continue: ${nextLevelTitle}` : 'Continue Journey'}</span>
+                <span>{nextLevelTitle ? `Continue: ${nextLevelTitle}` : 'Continue Your Journey'}</span>
               </Button>
             )}
             <Button variant="secondary" onClick={onReviewSolution}>

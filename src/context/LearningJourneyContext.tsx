@@ -9,6 +9,7 @@ import { resolveNextAction, type ResolvedNextAction } from '../utils/journeyEngi
 
 export interface LearningJourneyContextValue {
   user: UserProfile;
+  authReady: boolean;
   nextAction: ResolvedNextAction;
   celebrating: boolean;
   setCelebrating: (value: boolean) => void;
@@ -24,6 +25,7 @@ export interface LearningJourneyContextValue {
   ) => void;
   setLearningSectionProgress: (levelId: string, sectionIdx: number) => void;
   dismissNovaTip: (tipId: string) => void;
+  markCelebrationSeen: (celebrationKey: string) => void;
   setInterfaceModeOverride: (override: 'auto' | 'focus' | 'standard') => void;
 }
 
@@ -31,6 +33,7 @@ const LearningJourneyContext = createContext<LearningJourneyContextValue | null>
 
 interface LearningJourneyProviderProps {
   user: UserProfile;
+  authReady: boolean;
   updateOnboardingState: (patch: Partial<OnboardingState>) => void;
   saveQuizDraft: (levelId: string, draft: QuizDraft | null) => void;
   clearQuizDraft: (levelId: string) => void;
@@ -43,12 +46,14 @@ interface LearningJourneyProviderProps {
   ) => void;
   setLearningSectionProgress: (levelId: string, sectionIdx: number) => void;
   dismissNovaTip: (tipId: string) => void;
+  markCelebrationSeen: (celebrationKey: string) => void;
   setInterfaceModeOverride: (override: 'auto' | 'focus' | 'standard') => void;
   children: ReactNode;
 }
 
 export function LearningJourneyProvider({
   user,
+  authReady,
   updateOnboardingState,
   saveQuizDraft,
   clearQuizDraft,
@@ -56,6 +61,7 @@ export function LearningJourneyProvider({
   incrementArenaFailure,
   setLearningSectionProgress,
   dismissNovaTip,
+  markCelebrationSeen,
   setInterfaceModeOverride,
   children,
 }: LearningJourneyProviderProps) {
@@ -66,6 +72,7 @@ export function LearningJourneyProvider({
   const value = useMemo<LearningJourneyContextValue>(
     () => ({
       user,
+      authReady,
       nextAction,
       celebrating,
       setCelebrating,
@@ -76,10 +83,12 @@ export function LearningJourneyProvider({
       incrementArenaFailure,
       setLearningSectionProgress,
       dismissNovaTip,
+      markCelebrationSeen,
       setInterfaceModeOverride,
     }),
     [
       user,
+      authReady,
       nextAction,
       celebrating,
       updateOnboardingState,
@@ -89,6 +98,7 @@ export function LearningJourneyProvider({
       incrementArenaFailure,
       setLearningSectionProgress,
       dismissNovaTip,
+      markCelebrationSeen,
       setInterfaceModeOverride,
     ]
   );

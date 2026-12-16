@@ -234,11 +234,11 @@ export function KnowledgeQuestTab({
               )}
               <Button variant={passed ? 'secondary' : 'primary'} onClick={handleRetry}>
                 <RotateCcw className="h-4 w-4" />
-                <span>{passed ? 'Retry Quiz' : 'Retry Knowledge Quest'}</span>
+                <span>{passed ? 'Retry Knowledge Check' : 'Retry Knowledge Check'}</span>
               </Button>
               {passed && (
                 <Button variant="primary" onClick={onProceedToPractice}>
-                  <span>Enter Practice Arena</span>
+                  <span>Continue to Practice Arena</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               )}

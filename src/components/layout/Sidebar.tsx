@@ -8,9 +8,12 @@ import {
   Code2,
   Compass,
   FolderGit2,
-  Info,
+  HelpCircle,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   Map,
+  Play,
   Radar,
   Route,
   Settings,
@@ -20,6 +23,7 @@ import {
   Target,
   UserCog,
 } from 'lucide-react';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import type { UserProfile } from '../../types/curriculum';
 import { XpBar } from '../rpg/XpBar';
 
@@ -28,6 +32,8 @@ interface SidebarProps {
   onNavigate?: () => void;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
+  onLogout?: () => void;
 }
 
 export function Sidebar({
@@ -35,45 +41,55 @@ export function Sidebar({
   onNavigate,
   collapsed = false,
   onToggleCollapsed,
+  onOpenAuth,
+  onLogout,
 }: SidebarProps) {
+  const { nextAction } = useLearningJourney();
   const lastId = user.last || 'P1';
+  const isAuthenticated = Boolean(user.uid);
+  const continueTo = user.created ? nextAction.to : '/character';
 
   const groups = [
     {
-      heading: 'Questing',
+      heading: 'PRIMARY',
       items: [
-        { to: '/dashboard', label: 'Player Dashboard', icon: LayoutDashboard },
-        { to: '/worlds', label: 'World Map', icon: Map },
+        { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { to: '/worlds', label: 'World Atlas', icon: Map },
+        { to: continueTo, label: 'Continue Learning', icon: Play },
+        { to: '/roadmap', label: 'Career Roadmap', icon: Route },
+      ],
+    },
+    {
+      heading: 'LEARNING',
+      items: [
         { to: `/quest/${lastId}`, label: `Learning Quest (${lastId})`, icon: BookOpen },
         { to: `/arena/${lastId}`, label: 'Coding Arena', icon: Code2 },
-        { to: `/boss/${lastId}`, label: 'Boss Battle', icon: Swords },
-      ],
-    },
-    {
-      heading: 'Guidance & Gaps',
-      items: [
+        { to: `/boss/${lastId}`, label: 'Guardian Challenge', icon: Swords },
         { to: '/assessment', label: 'Skill Assessment', icon: Target },
-        { to: '/gaps', label: 'Skill Gap Analysis', icon: Radar },
-        { to: '/roadmap', label: 'Career Roadmap', icon: Route },
-        { to: '/mentor', label: 'AI Mentor', icon: Bot },
+        { to: '/projects', label: 'Project Arena', icon: FolderGit2 },
       ],
     },
     {
-      heading: 'Career & Record',
+      heading: 'PROGRESS',
       items: [
-        { to: '/projects', label: 'Project Arena', icon: FolderGit2 },
+        { to: '/gaps', label: 'Skill Gap Analysis', icon: Radar },
         { to: '/passport', label: 'Skill Passport', icon: ShieldCheck },
         { to: '/achievements', label: 'Achievements', icon: Award },
-        { to: '/reviewer', label: 'Reviewer Portal', icon: Sparkles },
+        { to: '/reviewer', label: 'Reviewer Portal', icon: Compass },
       ],
     },
     {
-      heading: 'Explorer',
+      heading: 'ASSISTANCE',
+      items: [
+        { to: '/mentor', label: 'AI Mentor (NOVA)', icon: Bot },
+        { to: '/how-it-works', label: 'How It Works', icon: HelpCircle },
+      ],
+    },
+    {
+      heading: 'ACCOUNT',
       items: [
         { to: '/character', label: 'Character Studio', icon: Sparkles },
         { to: '/settings', label: 'Profile & Settings', icon: Settings },
-        { to: '/about', label: 'About Second Bell', icon: Info },
-        { to: '/', label: 'Landing Page', icon: Compass },
       ],
     },
   ];
@@ -100,7 +116,7 @@ export function Sidebar({
             )}
           </div>
           <div className="mb-3 truncate text-sm font-semibold text-[#F8FAFC]">
-            {user.role}
+            {user.exploringBeforeDeciding ? 'Skill Explorer' : user.role}
           </div>
           <XpBar user={user} compact />
         </div>
@@ -135,7 +151,7 @@ export function Sidebar({
               {group.items.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <li key={item.to}>
+                  <li key={`${group.heading}-${item.label}`}>
                     <NavLink
                       to={item.to}
                       end={item.to === '/'}
@@ -147,7 +163,7 @@ export function Sidebar({
                             ? 'justify-center p-2.5 text-center'
                             : 'gap-2.5 px-3 py-2 text-[13px] font-medium'
                         } ${
-                          isActive
+                          isActive && item.label !== 'Continue Learning'
                             ? 'bg-[#152038] text-[#64F4C3]'
                             : 'text-[#A8B3CF] hover:bg-[#0E1628] hover:text-[#F8FAFC]'
                         }`
@@ -159,6 +175,46 @@ export function Sidebar({
                   </li>
                 );
               })}
+
+              {group.heading === 'ACCOUNT' && (
+                <li>
+                  {isAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onNavigate?.();
+                        onLogout?.();
+                      }}
+                      title={collapsed ? 'Sign Out' : undefined}
+                      className={`flex w-full items-center rounded-[10px] text-left transition-colors ${
+                        collapsed
+                          ? 'justify-center p-2.5'
+                          : 'gap-2.5 px-3 py-2 text-[13px] font-medium'
+                      } text-[#A8B3CF] hover:bg-[#1E1420] hover:text-[#FB7185]`}
+                    >
+                      <LogOut className="h-4 w-4 shrink-0" />
+                      {!collapsed && <span className="truncate">Sign Out</span>}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onNavigate?.();
+                        onOpenAuth?.('login');
+                      }}
+                      title={collapsed ? 'Sign In' : undefined}
+                      className={`flex w-full items-center rounded-[10px] text-left transition-colors ${
+                        collapsed
+                          ? 'justify-center p-2.5'
+                          : 'gap-2.5 px-3 py-2 text-[13px] font-medium'
+                      } text-[#64F4C3] hover:bg-[#152038]`}
+                    >
+                      <LogIn className="h-4 w-4 shrink-0" />
+                      {!collapsed && <span className="truncate">Sign In / Sync Account</span>}
+                    </button>
+                  )}
+                </li>
+              )}
             </ul>
           </div>
         ))}

@@ -42,10 +42,10 @@ export function AboutPage() {
           <div className="sb-surface p-4">
             <ShieldCheck className="h-5 w-5 text-[#FBBF24]" />
             <h2 className="mt-2 text-base font-bold text-[#F8FAFC]">
-              Honest Local Evidence
+              Verified Learning Evidence
             </h2>
             <p className="mt-1 mb-0 text-xs text-[#A8B3CF]">
-              Quiz scores, coding practice, and project drafts are tracked locally without fabricated certificates.
+              Quiz scores, coding practice, and project drafts are tracked transparently across cloud accounts or guest sessions without fabricated certificates.
             </p>
           </div>
         </div>
@@ -81,7 +81,7 @@ export function AboutPage() {
         <div className="rounded-xl border border-[#FBBF24]/30 bg-[#141E33] p-4 flex items-start gap-3">
           <AlertCircle className="h-5 w-5 text-[#FBBF24] shrink-0 mt-0.5" />
           <div className="text-xs text-[#A8B3CF]">
-            <strong className="text-[#F8FAFC]">Platform Limitations:</strong> Second Bell operates primarily as a client-side study workspace with local browser persistence (`localStorage`). It does not issue accredited academic diplomas or guarantee employment.
+            <strong className="text-[#F8FAFC]">Platform Scope:</strong> Signed-in students synchronise progress via Firebase Authentication and Cloud Firestore, while guest sessions persist locally in the browser. Second Bell does not issue accredited academic diplomas or guarantee employment.
           </div>
         </div>
       </section>

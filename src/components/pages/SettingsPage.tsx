@@ -48,7 +48,7 @@ export function SettingsPage({
           Explorer Preferences
         </h1>
         <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
-          Manage your career goal, accessibility preferences, and local browser backup.
+          Manage your career goal, accessibility preferences, and cloud or local backup.
         </p>
       </div>
 
@@ -62,9 +62,11 @@ export function SettingsPage({
               Career Goal: <strong className="text-[#F8FAFC]">{user.role}</strong>
             </p>
             <p className="mt-1 mb-0 font-mono text-xs text-[#64F4C3]">
-              {memoryOnly
+              {user.uid
+                ? 'Storage: Synced with Cloud Firestore + local browser cache'
+                : memoryOnly
                 ? 'Storage: Session-only fallback (localStorage unavailable)'
-                : 'Storage: Saved locally in browser (secondbell.platform.v2)'}
+                : 'Storage: Guest progress saved locally in browser'}
             </p>
           </div>
         </div>
@@ -202,9 +204,9 @@ export function SettingsPage({
           <span>Data & Authentication Architecture</span>
         </div>
         <p className="m-0 text-xs text-[#A8B3CF]">
-          SECOND BELL currently persists your guest profile locally in this browser. Server
-          endpoints (`/api/auth/session` and `/api/mentor`) are structured for future
-          authenticated sync without changing your learning data.
+          {user.uid
+            ? 'Your Explorer profile, quest history, Skill Passport, and NOVA conversations synchronise with Cloud Firestore through Firebase Authentication while keeping a local cache for fast loading.'
+            : 'In Guest mode, SECOND BELL stores your progress locally in this browser. Sign in anytime from the header or sidebar to back up and synchronise your progress to Cloud Firestore.'}
         </p>
 
         <div className="flex flex-wrap gap-3 pt-2">

@@ -14,6 +14,7 @@ import type { ProjectStatus, ProjectWorkspaceRecord, UserProfile } from '../../t
 import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
 import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/LoadingSkeleton';
 import { Modal } from '../ui/Modal';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
 import { useToast } from '../ui/ToastProvider';
@@ -451,25 +452,33 @@ export function ProjectArenaPage({
           </div>
 
           {(activeTab === 'saved' ? savedProjectsList : filteredCatalog).length === 0 && (
-            <div className="sb-card p-8 text-center space-y-3">
-              <p className="m-0 text-sm text-[#A8B3CF]">
-                {activeTab === 'saved'
-                  ? 'No project ideas starred yet. Click the star button on any project to bookmark it here.'
-                  : 'No projects match your current search or filter selection.'}
-              </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('All');
-                  setSelectedDifficulty('All');
-                  setActiveTab('explore');
-                }}
-              >
-                {activeTab === 'saved' ? 'Explore All Projects' : 'Reset Filters'}
-              </Button>
-            </div>
+            <EmptyState
+              icon={activeTab === 'saved' ? <Star className="h-5 w-5" /> : <Search className="h-5 w-5" />}
+              title={
+                activeTab === 'saved'
+                  ? 'No saved project ideas yet'
+                  : 'No projects match these filters'
+              }
+              description={
+                activeTab === 'saved'
+                  ? 'Bookmark project briefs from Explore Projects so you can compare scopes before building.'
+                  : 'Clear your search query or category filters to see the full project catalog.'
+              }
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('All');
+                    setSelectedDifficulty('All');
+                    setActiveTab('explore');
+                  }}
+                >
+                  {activeTab === 'saved' ? 'Explore All Projects' : 'Reset Filters'}
+                </Button>
+              }
+            />
           )}
         </div>
       )}
@@ -479,12 +488,16 @@ export function ProjectArenaPage({
         <div className="space-y-4">
           <h2 className="text-xl font-bold text-[#F8FAFC]">My In-Progress & Active Projects</h2>
           {myProjectsList.length === 0 ? (
-            <div className="sb-card p-8 text-center space-y-3">
-              <p className="m-0 text-sm text-[#A8B3CF]">You haven't started any projects yet.</p>
-              <Button variant="primary" size="sm" onClick={() => setActiveTab('explore')}>
-                Explore Project Library
-              </Button>
-            </div>
+            <EmptyState
+              icon={<Wrench className="h-5 w-5" />}
+              title="No active project workspaces yet"
+              description="Open any project brief to track milestones, repository links, and testing notes."
+              action={
+                <Button variant="primary" size="sm" onClick={() => setActiveTab('explore')}>
+                  Explore Project Library
+                </Button>
+              }
+            />
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {myProjectsList.map((item) => {
@@ -514,12 +527,16 @@ export function ProjectArenaPage({
         <div className="space-y-4">
           <h2 className="text-xl font-bold text-[#F8FAFC]">Submitted & Verified Projects</h2>
           {submittedProjectsList.length === 0 ? (
-            <div className="sb-card p-8 text-center space-y-3">
-              <p className="m-0 text-sm text-[#A8B3CF]">No projects submitted or verified yet.</p>
-              <Button variant="primary" size="sm" onClick={() => setActiveTab('explore')}>
-                Browse Projects
-              </Button>
-            </div>
+            <EmptyState
+              icon={<FolderGit2 className="h-5 w-5" />}
+              title="No submitted or verified projects yet"
+              description="Complete project milestones in your workspace and submit a repository link for review."
+              action={
+                <Button variant="primary" size="sm" onClick={() => setActiveTab('explore')}>
+                  Browse Projects
+                </Button>
+              }
+            />
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {submittedProjectsList.map((item) => {

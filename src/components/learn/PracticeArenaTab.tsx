@@ -278,11 +278,18 @@ export function PracticeArenaTab({
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             )}
-            {completedIndices.length >= 2 && (
+            {completedIndices.length >= 2 ? (
               <Button variant="primary" size="sm" onClick={onProceedToBoss}>
-                <span>Challenge the Boss</span>
+                <span>Challenge the Guardian</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A]/80 px-3 py-1.5 font-mono text-[11px] text-[#A8B3CF]">
+                <Lock className="h-3 w-3 text-[#FBBF24]" />
+                <span>
+                  Verify {2 - completedIndices.length} more exercise{2 - completedIndices.length === 1 ? '' : 's'} to unlock Guardian XP
+                </span>
+              </span>
             )}
             <Button
               variant="secondary"

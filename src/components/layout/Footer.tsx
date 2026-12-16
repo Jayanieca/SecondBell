@@ -4,6 +4,7 @@ import { BellLogo } from '../artwork/BellLogo';
 const ESSENTIAL_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/worlds', label: 'Worlds' },
+  { to: '/how-it-works', label: 'How It Works' },
   { to: '/roadmap', label: 'Career Paths' },
   { to: '/projects', label: 'Projects' },
   { to: '/about', label: 'About' },
@@ -17,7 +18,13 @@ const RESOURCE_LINKS = [
   { to: '/settings', label: 'Privacy & Storage' },
 ];
 
-export function Footer({ memoryOnly }: { memoryOnly: boolean }) {
+export function Footer({
+  memoryOnly,
+  isAuthenticated = false,
+}: {
+  memoryOnly: boolean;
+  isAuthenticated?: boolean;
+}) {
   return (
     <footer className="relative z-10 border-t border-[#A8B3CF]/12 bg-[#050914]/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-4 py-8 sm:px-6">
@@ -77,9 +84,11 @@ export function Footer({ memoryOnly }: { memoryOnly: boolean }) {
             Designed and developed by <strong className="text-[#F8FAFC]">M. Jayanieca</strong> · Independent educational project for InAmigos Foundation internship showcase
           </span>
           <span className="font-mono text-[11px] text-[#64F4C3]">
-            {memoryOnly
+            {isAuthenticated
+              ? 'Sync: Cloud Firestore account backup enabled'
+              : memoryOnly
               ? 'Privacy: Session-only memory (no tracking)'
-              : 'Privacy: Progress saved locally in your browser'}
+              : 'Privacy: Guest progress saved locally in browser'}
           </span>
         </div>
       </div>

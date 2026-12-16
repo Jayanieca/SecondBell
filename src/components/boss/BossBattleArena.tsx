@@ -76,7 +76,8 @@ export function BossBattleArena({
 }: BossBattleArenaProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { saveArenaDraft, incrementArenaFailure, setCelebrating } = useLearningJourney();
+  const { saveArenaDraft, incrementArenaFailure, setCelebrating, markCelebrationSeen } =
+    useLearningJourney();
 
   const worldIdx = Math.max(0, getWorldIndexForLevel(level.id));
   const arenaTheme = WORLD_ARENA_THEMES[worldIdx] ?? WORLD_ARENA_THEMES[0];
@@ -119,6 +120,9 @@ export function BossBattleArena({
   const [secondsLeft, setSecondsLeft] = useState(defaultDurationSec);
 
   const cleared = Boolean(user.bossCleared[level.id]);
+  const [newlyDefeated, setNewlyDefeated] = useState(false);
+  const celebrationKey = `boss:${level.id}`;
+  const celebrationAlreadySeen = Boolean(user.seenCelebrations?.includes(celebrationKey));
 
   useEffect(() => {
     const nextSub = user.arenaSubmissions[`boss-${level.id}`];
@@ -133,15 +137,20 @@ export function BossBattleArena({
     setBossState(user.bossCleared[level.id] ? 'defeated' : 'idle');
     setCheckedCriteria(level.boss.tests.map(() => Boolean(user.bossCleared[level.id])));
     setSecondsLeft(level.id === 'I8' ? 45 * 60 : 15 * 60);
+    setNewlyDefeated(false);
     beforeUserRef.current = null;
     defeatLockRef.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level.id]);
 
   useEffect(() => {
-    setCelebrating(cleared);
+    const shouldCelebrate = newlyDefeated || (cleared && !celebrationAlreadySeen);
+    setCelebrating(shouldCelebrate);
+    if (cleared && !celebrationAlreadySeen) {
+      markCelebrationSeen(celebrationKey);
+    }
     return () => setCelebrating(false);
-  }, [cleared, setCelebrating]);
+  }, [newlyDefeated, cleared, celebrationAlreadySeen, celebrationKey, markCelebrationSeen, setCelebrating]);
 
   useEffect(() => {
     return () => {
@@ -232,15 +241,17 @@ export function BossBattleArena({
     defeatLockRef.current = true;
     beforeUserRef.current = user;
     setBossState('defeated');
+    setNewlyDefeated(true);
+    markCelebrationSeen(celebrationKey);
     saveArenaDraft(submissionKey, null);
     if (!cleared) {
       onToggleBossCleared(level.id, true);
     }
     showToast(
-      `Boss Defeated: ${level.boss.name}`,
+      `Guardian Defeated: ${level.boss.name}`,
       quizOk && arenaOk
         ? `${level.id} verified! +${level.xp} XP added to your ledger.`
-        : `Boss verified! Finish Quiz (4/5+) & Practice (2/3) to claim +${level.xp} XP.`,
+        : `Guardian verified! Finish Knowledge Check (4/5+) & Practice (2/3) to claim +${level.xp} XP.`,
       'success'
     );
   };

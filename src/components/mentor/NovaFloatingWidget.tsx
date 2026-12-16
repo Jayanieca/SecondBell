@@ -122,7 +122,7 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
             </div>
             <div className="text-sm font-bold text-[#F8FAFC]">Ask NOVA</div>
           </div>
-          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#22D3EE] text-[9px] font-bold text-[#080D1A] animate-pulse">
+          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#22D3EE] text-[9px] font-bold text-[#080D1A]">
             AI
           </span>
         </button>

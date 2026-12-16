@@ -1,39 +1,64 @@
-import { useState, type FormEvent } from 'react';
-import { Mail, Lock, User as UserIcon, Sparkles, ArrowRight, ShieldCheck, Globe } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, Globe, Lock, Mail, User as UserIcon } from 'lucide-react';
+import { roles } from '../../data/loadCurriculum';
+import type { UserProfile } from '../../types/curriculum';
 import {
   auth,
-  db,
-  googleProvider,
-  signInWithPopup,
-  signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
+  db,
   doc,
   getDoc,
+  googleProvider,
+  sendPasswordResetEmail,
   setDoc,
+  signInWithEmailAndPassword,
+  signInWithPopup,
 } from '../../utils/firebase';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/ToastProvider';
-import type { UserProfile } from '../../types/curriculum';
 
 interface AuthModalProps {
   open: boolean;
+  initialMode?: 'login' | 'register' | 'forgot';
+  destinationLabel?: string;
   onClose: () => void;
   onSuccess: (profile?: UserProfile) => void;
   onContinueAsGuest: () => void;
   localGuestProfile: UserProfile;
 }
 
+function formatAuthError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : 'Authentication request failed.';
+  if (raw.includes('popup-closed-by-user')) {
+    return 'Sign-in window closed before completing. Try again or continue as a guest.';
+  }
+  if (raw.includes('invalid-credential') || raw.includes('wrong-password')) {
+    return 'Incorrect email or password. Please check your credentials and try again.';
+  }
+  if (raw.includes('email-already-in-use')) {
+    return 'An account already exists with this email. Switch to Sign In instead.';
+  }
+  if (raw.includes('weak-password')) {
+    return 'Choose a stronger password with at least 6 characters.';
+  }
+  if (raw.includes('user-not-found')) {
+    return 'No account found with that email. Create a new account or check the address.';
+  }
+  return raw;
+}
+
 export function AuthModal({
   open,
+  initialMode = 'login',
+  destinationLabel,
   onClose,
   onSuccess,
   onContinueAsGuest,
   localGuestProfile,
 }: AuthModalProps) {
   const { showToast } = useToast();
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -41,11 +66,19 @@ export function AuthModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [importGuestData, setImportGuestData] = useState(true);
 
+  useEffect(() => {
+    if (open) {
+      setMode(initialMode);
+      setErrorMsg(null);
+    }
+  }, [open, initialMode]);
+
   const hasGuestProgress =
-    localGuestProfile.created &&
-    (Object.keys(localGuestProfile.scores).length > 0 ||
-     localGuestProfile.xpLedger.length > 0 ||
-     localGuestProfile.role !== 'Software Engineer');
+    localGuestProfile.created ||
+    Object.keys(localGuestProfile.scores).length > 0 ||
+    localGuestProfile.xpLedger.length > 0 ||
+    (localGuestProfile.diagnosticHistory?.length ?? 0) > 0 ||
+    localGuestProfile.role !== (roles[0] ?? 'Web developer');
 
   const handleGoogleAuth = async () => {
     setLoading(true);
@@ -53,7 +86,7 @@ export function AuthModal({
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
-      
+
       const userRef = doc(db, 'users', user.uid);
       const snap = await getDoc(userRef);
 
@@ -62,25 +95,32 @@ export function AuthModal({
         profileToUse = snap.data() as UserProfile;
       } else {
         profileToUse = {
-          ...(importGuestData && hasGuestProgress ? localGuestProfile : {
-            ...localGuestProfile,
-            name: user.displayName || 'Explorer',
-            created: true,
-          }),
+          ...(importGuestData && hasGuestProgress
+            ? localGuestProfile
+            : {
+                ...localGuestProfile,
+                name: user.displayName || 'Explorer',
+                created: localGuestProfile.created,
+              }),
           uid: user.uid,
           email: user.email || email,
           name: user.displayName || localGuestProfile.name || 'Explorer',
+          updatedAt: new Date().toISOString(),
         };
         await setDoc(userRef, profileToUse);
       }
 
-      showToast('Authentication Successful', `Welcome back, ${profileToUse.name}!`, 'success');
+      showToast(
+        'Signed In',
+        `Welcome${snap.exists() ? ' back' : ''}, ${profileToUse.name}!`,
+        'success'
+      );
       onSuccess(profileToUse);
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+      const msg = formatAuthError(err);
       setErrorMsg(msg);
-      showToast('Sign-In Error', msg, 'warning');
+      showToast('Sign-In Notice', msg, 'warning');
     } finally {
       setLoading(false);
     }
@@ -96,32 +136,36 @@ export function AuthModal({
         if (!email.trim()) {
           throw new Error('Please enter your email address first.');
         }
-        await sendPasswordResetEmail(auth, email);
-        showToast('Password Reset Sent', 'Check your inbox for password reset instructions.', 'success');
+        await sendPasswordResetEmail(auth, email.trim());
+        showToast(
+          'Password Reset Sent',
+          'Check your inbox for password reset instructions.',
+          'success'
+        );
         setMode('login');
         setLoading(false);
         return;
       }
 
       if (mode === 'register') {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         const user = cred.user;
         const profileToUse: UserProfile = {
-          ...(importGuestData && hasGuestProgress ? localGuestProfile : localGuestProfile),
+          ...localGuestProfile,
           uid: user.uid,
-          email: email,
+          email: email.trim(),
           name: displayName.trim() || localGuestProfile.name || 'Explorer',
-          created: true,
+          created: localGuestProfile.created,
           updatedAt: new Date().toISOString(),
         };
         const userRef = doc(db, 'users', user.uid);
         await setDoc(userRef, profileToUse);
 
-        showToast('Account Created', 'Your Second Bell account has been forged.', 'success');
+        showToast('Account Created', 'Your Second Bell account is ready.', 'success');
         onSuccess(profileToUse);
         onClose();
       } else {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         const user = cred.user;
         const userRef = doc(db, 'users', user.uid);
         const snap = await getDoc(userRef);
@@ -133,8 +177,9 @@ export function AuthModal({
           profileToUse = {
             ...localGuestProfile,
             uid: user.uid,
-            email: email,
-            created: true,
+            email: email.trim(),
+            created: localGuestProfile.created,
+            updatedAt: new Date().toISOString(),
           };
           await setDoc(userRef, profileToUse);
         }
@@ -144,43 +189,47 @@ export function AuthModal({
         onClose();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Authentication request failed.';
+      const msg = formatAuthError(err);
       setErrorMsg(msg);
-      showToast('Authentication Error', msg, 'warning');
+      showToast('Authentication Notice', msg, 'warning');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="SECOND BELL · Access Portal">
-      <div className="space-y-6 p-2">
-        <div className="text-center space-y-1">
+    <Modal open={open} onClose={onClose} title="SECOND BELL · Explorer Account">
+      <div className="space-y-5 p-2">
+        <div className="space-y-1.5 text-center">
           <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#64F4C3]">
-            Fantasy-Tech Learning Universe
+            Cloud Sync &amp; Progress
           </span>
           <h2 className="text-2xl font-bold text-[#F8FAFC]">
             {mode === 'login' && 'Sign In to Your Account'}
-            {mode === 'register' && 'Forge Your Explorer Profile'}
+            {mode === 'register' && 'Create Your Explorer Account'}
             {mode === 'forgot' && 'Reset Account Password'}
           </h2>
           <p className="text-xs text-[#A8B3CF]">
-            Sync your learning progress, XP ledger, and achievements securely to the cloud.
+            {destinationLabel
+              ? `Continue to ${destinationLabel} with cloud-backed progress.`
+              : 'Save your skill assessments, XP ledger, and roadmap progress across sessions.'}
           </p>
         </div>
 
         {errorMsg && (
-          <div className="rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 p-3 text-xs text-[#FCA5A5]">
+          <div
+            role="alert"
+            className="rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 p-3 text-xs text-[#FCA5A5]"
+          >
             {errorMsg}
           </div>
         )}
 
-        {/* Google Sign In */}
         <button
           type="button"
           disabled={loading}
           onClick={handleGoogleAuth}
-          className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-4 py-3 text-xs font-semibold text-[#F8FAFC] transition-all hover:border-[#64F4C3] hover:bg-[#1E293B]"
+          className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-4 py-3 text-xs font-semibold text-[#F8FAFC] transition-all hover:border-[#64F4C3] hover:bg-[#1E293B] disabled:opacity-60"
         >
           <Globe className="h-4 w-4 text-[#64F4C3]" />
           <span>Continue with Google</span>
@@ -195,59 +244,64 @@ export function AuthModal({
           </span>
         </div>
 
-        {/* Email Form */}
         <form onSubmit={handleEmailAuth} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block font-mono text-[11px] text-[#A8B3CF] mb-1">Explorer Name</label>
+              <label className="mb-1 block font-mono text-[11px] text-[#A8B3CF]">
+                Explorer Name
+              </label>
               <div className="relative">
-                <UserIcon className="absolute left-3 top-3 h-4 w-4 text-[#A8B3CF]" />
+                <UserIcon className="absolute top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
                 <input
                   type="text"
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Asha Vance"
-                  className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] pl-10 pr-3 py-2.5 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
+                  className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block font-mono text-[11px] text-[#A8B3CF] mb-1">Email Address</label>
+            <label className="mb-1 block font-mono text-[11px] text-[#A8B3CF]">
+              Email Address
+            </label>
             <div className="relative">
-              <Mail className="absolute left-3 top-3 h-4 w-4 text-[#A8B3CF]" />
+              <Mail className="absolute top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="explorer@vitstudent.ac.in"
-                className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] pl-10 pr-3 py-2.5 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
+                placeholder="explorer@example.edu"
+                className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
               />
             </div>
           </div>
 
           {mode !== 'forgot' && (
             <div>
-              <label className="block font-mono text-[11px] text-[#A8B3CF] mb-1">Password</label>
+              <label className="mb-1 block font-mono text-[11px] text-[#A8B3CF]">
+                Password
+              </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-3 h-4 w-4 text-[#A8B3CF]" />
+                <Lock className="absolute top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] pl-10 pr-3 py-2.5 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
+                  className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
-          {hasGuestProgress && (
-            <div className="rounded-xl border border-[#22D3EE]/30 bg-[#17223B]/60 p-3 text-xs flex items-center gap-2.5">
+          {hasGuestProgress && mode !== 'forgot' && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#22D3EE]/30 bg-[#17223B]/60 p-3 text-xs">
               <input
                 type="checkbox"
                 id="import-guest"
@@ -255,24 +309,27 @@ export function AuthModal({
                 onChange={(e) => setImportGuestData(e.target.checked)}
                 className="rounded"
               />
-              <label htmlFor="import-guest" className="text-[#F8FAFC] cursor-pointer">
-                Import existing guest progress ({Object.keys(localGuestProfile.scores).length} levels attempted) into this account.
+              <label htmlFor="import-guest" className="cursor-pointer text-[#F8FAFC]">
+                Keep existing local explorer progress ({Object.keys(localGuestProfile.scores).length} levels attempted) when connecting account.
               </label>
             </div>
           )}
 
           <Button type="submit" variant="primary" className="w-full py-3" disabled={loading}>
             <span>
-              {mode === 'login' && 'Sign In'}
-              {mode === 'register' && 'Create Account'}
-              {mode === 'forgot' && 'Send Reset Link'}
+              {loading
+                ? 'Connecting...'
+                : mode === 'login'
+                ? 'Sign In'
+                : mode === 'register'
+                ? 'Create Account'
+                : 'Send Reset Link'}
             </span>
-            <ArrowRight className="h-4 w-4 ml-2" />
+            <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </form>
 
-        {/* Mode Toggles */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs font-mono border-t border-[#A8B3CF]/15">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#A8B3CF]/15 pt-2 font-mono text-xs">
           {mode === 'login' ? (
             <>
               <button
@@ -301,17 +358,16 @@ export function AuthModal({
           )}
         </div>
 
-        {/* Guest Mode Action */}
-        <div className="pt-2 text-center border-t border-[#A8B3CF]/15">
+        <div className="border-t border-[#A8B3CF]/15 pt-2 text-center">
           <button
             type="button"
             onClick={() => {
               onContinueAsGuest();
               onClose();
             }}
-            className="text-xs font-mono text-[#A8B3CF] hover:text-[#F8FAFC] hover:underline"
+            className="font-mono text-xs text-[#A8B3CF] hover:text-[#F8FAFC] hover:underline"
           >
-            Continue as Guest (Local Offline Mode)
+            Continue as Guest (Saved Locally)
           </button>
         </div>
       </div>

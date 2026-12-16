@@ -483,6 +483,7 @@ export interface UserProfile {
   projectShowcasePublic: boolean;
   favouriteAchievements?: string[];
   dismissedNovaTips?: string[];
+  seenCelebrations?: string[];
   lastActiveAt?: string;
   preferences: UserPreferences;
   mapState?: MapLocationState;

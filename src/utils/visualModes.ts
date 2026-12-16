@@ -169,7 +169,7 @@ export function resolveVisualMode(
     id = 'assessment';
   } else if (pathname.startsWith('/projects')) {
     id = 'workspace';
-  } else if (pathname.startsWith('/passport')) {
+  } else if (pathname.startsWith('/passport') || pathname.startsWith('/reviewer')) {
     id = 'portfolio';
   } else if (
     pathname.startsWith('/dashboard') ||
@@ -177,7 +177,8 @@ export function resolveVisualMode(
     pathname.startsWith('/mentor') ||
     pathname.startsWith('/achievements') ||
     pathname.startsWith('/settings') ||
-    pathname.startsWith('/about')
+    pathname.startsWith('/about') ||
+    pathname.startsWith('/how-it-works')
   ) {
     id = 'dashboard';
   }

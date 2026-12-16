@@ -250,7 +250,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
           <div className="hidden sm:flex flex-col items-end font-mono text-[11px] text-[#A8B3CF] shrink-0">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#64F4C3]">
               <ShieldCheck className="h-4 w-4" />
-              LOCAL EVIDENCE VERIFIED
+              {user.uid ? 'CLOUD SYNCED RECORD' : 'LOCAL RECORD VERIFIED'}
             </span>
             <span className="mt-1 tabular-nums">Track B · 48-Level Standard</span>
           </div>
@@ -475,7 +475,9 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   ) : (
-                    <span className="text-[11px] font-mono text-[#A8B3CF]">Local Workspace</span>
+                    <span className="text-[11px] font-mono text-[#A8B3CF]">
+                      {user.uid ? 'Cloud Workspace' : 'Local Workspace'}
+                    </span>
                   )}
                 </div>
               </div>

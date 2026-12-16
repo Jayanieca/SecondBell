@@ -436,6 +436,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   projectShowcasePublic: false,
   favouriteAchievements: [],
   dismissedNovaTips: [],
+  seenCelebrations: [],
   lastActiveAt: '',
   preferences: { ...DEFAULT_PREFERENCES },
   mapState: {
@@ -660,6 +661,9 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
     dismissedNovaTips: Array.isArray(raw.dismissedNovaTips)
       ? [...raw.dismissedNovaTips]
       : [],
+    seenCelebrations: Array.isArray(raw.seenCelebrations)
+      ? [...raw.seenCelebrations]
+      : [],
     lastActiveAt: typeof raw.lastActiveAt === 'string' ? raw.lastActiveAt : '',
     preferences: {
       ...DEFAULT_PREFERENCES,
@@ -735,6 +739,7 @@ export function useUserProfile() {
   const [initial] = useState(readInitialProfile);
   const [user, setUser] = useState<UserProfile>(initial.profile);
   const [memoryOnly, setMemoryOnly] = useState<boolean>(initial.memoryOnly);
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('guest');
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const cloudDebounceRef = useRef<number | null>(null);
@@ -806,6 +811,8 @@ export function useUserProfile() {
         } catch (err) {
           console.warn('Firestore user fetch failed, running in cached/offline mode:', err);
           setCloudSyncStatus('offline');
+        } finally {
+          setAuthReady(true);
         }
       } else {
         setCloudSyncStatus('guest');
@@ -813,6 +820,7 @@ export function useUserProfile() {
           const guest = readInitialProfile();
           setUser(guest.profile);
         }
+        setAuthReady(true);
       }
     });
 
@@ -1410,6 +1418,20 @@ export function useUserProfile() {
     [updateUser]
   );
 
+  const markCelebrationSeen = useCallback(
+    (celebrationKey: string) => {
+      updateUser((prev) => {
+        const current = prev.seenCelebrations ?? [];
+        if (current.includes(celebrationKey)) return prev;
+        return {
+          ...prev,
+          seenCelebrations: [...current, celebrationKey],
+        };
+      });
+    },
+    [updateUser]
+  );
+
   const setInterfaceModeOverride = useCallback(
     (override: 'auto' | 'focus' | 'standard') => {
       updateUser((prev) => ({
@@ -1462,7 +1484,9 @@ export function useUserProfile() {
       incrementArenaFailure,
       setLearningSectionProgress,
       dismissNovaTip,
+      markCelebrationSeen,
       setInterfaceModeOverride,
+      authReady,
       cloudSyncStatus,
       lastSyncedAt,
       logout,
@@ -1505,7 +1529,9 @@ export function useUserProfile() {
       incrementArenaFailure,
       setLearningSectionProgress,
       dismissNovaTip,
+      markCelebrationSeen,
       setInterfaceModeOverride,
+      authReady,
       cloudSyncStatus,
       lastSyncedAt,
       logout,

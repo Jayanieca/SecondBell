@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Loader2 } from 'lucide-react';
 
 export function LoadingSkeleton({
   lines = 3,
@@ -123,7 +124,7 @@ export function RouteLoadingFallback({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
-              <span className="h-2 w-2 rounded-full bg-[#64F4C3] animate-pulse" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#64F4C3]" aria-hidden="true" />
               <span>{ctx.tag}</span>
             </div>
             <p className="m-0 font-[family-name:var(--font-display)] text-lg font-bold text-[#F8FAFC] sm:text-xl">
@@ -156,7 +157,7 @@ export function InlinePaneFallback({
       role="status"
       aria-live="polite"
     >
-      <span className="h-2.5 w-2.5 rounded-full bg-[#22D3EE] animate-pulse" />
+      <Loader2 className="h-5 w-5 animate-spin text-[#22D3EE]" aria-hidden="true" />
       <span className="font-mono text-xs text-[#A8B3CF]">{label}</span>
     </div>
   );
