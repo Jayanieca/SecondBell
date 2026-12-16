@@ -18,8 +18,8 @@ import { EmptyState } from '../ui/LoadingSkeleton';
 import { Modal } from '../ui/Modal';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
 import { useToast } from '../ui/ToastProvider';
-import { db, doc, setDoc } from '../../utils/firebase';
-import { cleanForFirestore } from '../../hooks/useUserProfile';
+import { db, doc, setDoc, OperationType, logFirestoreError } from '../../utils/firebase';
+import { serializeForFirestore } from '../../utils/firestoreSerialize';
 
 interface ProjectArenaPageProps {
   user: UserProfile;
@@ -97,7 +97,7 @@ export function ProjectArenaPage({
         futurePlans: existing?.futurePlans ?? '',
         rubricScores: existing?.rubricScores ?? {},
         verified: nextStatus === 'Verified',
-        submissionDate: existing?.submissionDate,
+        ...(existing?.submissionDate ? { submissionDate: existing.submissionDate } : {}),
         updatedAt: new Date().toLocaleDateString(),
       });
     }, 600);
@@ -128,7 +128,7 @@ export function ProjectArenaPage({
     );
   };
 
-  const handleSaveWorkspace = (statusToSet: ProjectStatus = 'In Progress') => {
+  const handleSaveWorkspace = async (statusToSet: ProjectStatus = 'In Progress') => {
     if (!activeProject) return;
 
     if (repoUrl.trim()) {
@@ -168,10 +168,9 @@ export function ProjectArenaPage({
       futurePlans: '',
       rubricScores: {},
       verified: finalStatus === 'Verified',
-      submissionDate:
-        finalStatus === 'Submitted' || finalStatus === 'Verified'
-          ? new Date().toLocaleDateString()
-          : undefined,
+      ...(finalStatus === 'Submitted' || finalStatus === 'Verified'
+        ? { submissionDate: new Date().toLocaleDateString() }
+        : {}),
       updatedAt: new Date().toLocaleDateString(),
     };
 
@@ -179,70 +178,70 @@ export function ProjectArenaPage({
 
     if (finalStatus === 'Submitted' && user.uid) {
       const submissionId = `sub_${user.uid}_${activeProject.id}`;
-      void setDoc(
-        doc(db, 'submissions', submissionId),
-        cleanForFirestore({
-          id: submissionId,
-          studentUid: user.uid,
-          studentName: user.name || 'Explorer',
-          projectId: activeProject.id,
-          projectTitle: activeProject.title,
-          category: activeProject.category,
-          repoUrl: repoUrl.trim(),
-          liveUrl: liveUrl.trim(),
-          notes: notes.trim(),
-          testingEvidence: testingEvidence.trim(),
-          completedMilestones,
-          status: 'Pending Review',
-          submittedAt: new Date().toISOString(),
-        }),
-        { merge: true }
-      );
-      showToast(
-        'Project Submitted for Review',
-        `${activeProject.title} has entered the reviewer verification queue.`,
-        'success'
-      );
+      const submissionPath = `submissions/${submissionId}`;
+      try {
+        await setDoc(
+          doc(db, 'submissions', submissionId),
+          serializeForFirestore({
+            id: submissionId,
+            studentUid: user.uid,
+            studentName: user.name || 'Explorer',
+            projectId: activeProject.id,
+            projectTitle: activeProject.title,
+            category: activeProject.category,
+            repoUrl: repoUrl.trim(),
+            liveUrl: liveUrl.trim(),
+            notes: notes.trim(),
+            testingEvidence: testingEvidence.trim(),
+            completedMilestones,
+            status: 'Pending Review',
+            submittedAt: new Date().toISOString(),
+          }),
+          { merge: true }
+        );
+        showToast(
+          'Project Submitted for Review',
+          `${activeProject.title} has entered the reviewer verification queue.`,
+          'success'
+        );
+      } catch (err) {
+        logFirestoreError(err, OperationType.WRITE, submissionPath);
+        showToast(
+          'Saved Locally · Cloud Submission Pending',
+          'Your project workspace was saved locally, but submitting to the Firestore review queue failed. Please retry once connected.',
+          'warning'
+        );
+      }
     } else {
       showToast('Project Progress Saved', `${activeProject.title} status updated to ${finalStatus}.`, 'success');
     }
     setWorkspaceModalOpen(false);
   };
 
-  const handleSimulateReview = () => {
-    if (!activeProject) return;
-    const record: ProjectWorkspaceRecord = {
-      projectId: activeProject.id,
-      status: 'Verified',
-      completedMilestones: activeProject.milestones.map((_, i) => i),
-      notes: notes.trim(),
-      repoUrl: repoUrl.trim(),
-      liveUrl: liveUrl.trim(),
-      screenshots: [],
-      docs: docs.trim(),
-      testingEvidence: testingEvidence.trim(),
-      limitations: limitations.trim(),
-      futurePlans: '',
-      rubricScores: { functionality: 30, understanding: 20, quality: 15, testing: 15, docs: 10, presentation: 10 },
-      verified: true,
-      submissionDate: new Date().toLocaleDateString(),
-      updatedAt: new Date().toLocaleDateString(),
-    };
-    saveProjectWorkspace(activeProject.id, record);
-    showToast('Project Verified!', `${activeProject.title} has satisfied all evaluation criteria.`, 'success');
-    setWorkspaceModalOpen(false);
-  };
+  // Remove self-approval shortcut; submissions are evaluated by authorized reviewers in /reviewer.
 
-  // Filtering catalog
-  const filteredCatalog = PROJECT_CATALOG.filter((item) => {
-    const matchesSearch =
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesCat = selectedCategory === 'All' || item.category === selectedCategory;
-    const matchesDiff = selectedDifficulty === 'All' || item.difficulty === selectedDifficulty;
-    return matchesSearch && matchesCat && matchesDiff;
-  });
+  const routeSequenceSet = new Set(getRoute(user.role).sequence);
+  const roleCategoryPrefs: Record<string, string[]> = {
+    'Web developer': ['Web Development', 'Databases', 'Programming'],
+    'AI/ML engineer': ['AI & ML', 'Programming', 'DSA'],
+    'Embedded developer': ['Embedded & IoT', 'Programming', 'DSA'],
+    'Cloud engineer': ['Cloud & Software Engineering', 'Databases', 'Web Development'],
+    'Software developer': ['Programming', 'DSA', 'Databases', 'Web Development'],
+    'Defensive security analyst': ['Defensive Cybersecurity', 'Databases', 'Programming'],
+  };
+  const preferredCategories = roleCategoryPrefs[user.role] ?? ['Programming', 'Web Development'];
+
+  const recommendedProjectsList = [...PROJECT_CATALOG]
+    .sort((a, b) => {
+      const scoreItem = (item: ProjectCatalogItem) => {
+        const catRank = preferredCategories.indexOf(item.category);
+        const catScore = catRank === 0 ? 30 : catRank === 1 ? 18 : catRank === 2 ? 10 : 0;
+        const prereqOverlap = item.prerequisiteLevelIds.filter((id) => routeSequenceSet.has(id)).length * 4;
+        return catScore + prereqOverlap;
+      };
+      return scoreItem(b) - scoreItem(a);
+    })
+    .slice(0, 4);
 
   const savedIdeasSet = new Set(user.projectSavedIdeas ?? []);
   const savedProjectsList = PROJECT_CATALOG.filter((item) => savedIdeasSet.has(item.id));
@@ -253,6 +252,23 @@ export function ProjectArenaPage({
   const submittedProjectsList = PROJECT_CATALOG.filter((item) => {
     const ws = user.projectWorkspaces[item.id];
     return ws && ['Submitted', 'Under Review', 'Verified'].includes(ws.status);
+  });
+
+  const activeCatalogSource =
+    activeTab === 'recommended'
+      ? recommendedProjectsList
+      : activeTab === 'saved'
+      ? savedProjectsList
+      : PROJECT_CATALOG;
+
+  const filteredCatalog = activeCatalogSource.filter((item) => {
+    const matchesSearch =
+      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesCat = selectedCategory === 'All' || item.category === selectedCategory;
+    const matchesDiff = selectedDifficulty === 'All' || item.difficulty === selectedDifficulty;
+    return matchesSearch && matchesCat && matchesDiff;
   });
 
   return (
@@ -299,7 +315,7 @@ export function ProjectArenaPage({
       {/* Navigation Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#A8B3CF]/15 pb-3" role="tablist" aria-label="Project arena views">
         {[
-          { id: 'recommended', label: 'Recommended', count: 4 },
+          { id: 'recommended', label: 'Recommended', count: recommendedProjectsList.length },
           { id: 'explore', label: 'Explore Projects', count: PROJECT_CATALOG.length },
           { id: 'my', label: 'My Projects', count: myProjectsList.length },
           { id: 'submitted', label: 'Submitted & Verified', count: submittedProjectsList.length },
@@ -375,7 +391,7 @@ export function ProjectArenaPage({
 
           {/* Project Cards Grid */}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {(activeTab === 'saved' ? savedProjectsList : filteredCatalog).map((item) => {
+            {filteredCatalog.map((item) => {
               const ws = user.projectWorkspaces[item.id];
               const isSaved = savedIdeasSet.has(item.id);
               const status = ws?.status ?? 'Not Started';
@@ -455,7 +471,7 @@ export function ProjectArenaPage({
             })}
           </div>
 
-          {(activeTab === 'saved' ? savedProjectsList : filteredCatalog).length === 0 && (
+          {filteredCatalog.length === 0 && (
             <EmptyState
               icon={activeTab === 'saved' ? <Star className="h-5 w-5" /> : <Search className="h-5 w-5" />}
               title={
@@ -768,12 +784,12 @@ export function ProjectArenaPage({
               <Button variant="secondary" size="sm" onClick={() => handleSaveWorkspace('In Progress')}>
                 Save Progress
               </Button>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="primary" size="sm" onClick={() => handleSaveWorkspace('Ready for Submission')}>
                   Submit for Review
                 </Button>
-                <Button variant="violet" size="sm" onClick={handleSimulateReview}>
-                  Simulate Verification
+                <Button variant="ghost" size="sm" onClick={() => { setWorkspaceModalOpen(false); navigate('/reviewer'); }}>
+                  Track Status in Reviewer Portal
                 </Button>
               </div>
             </div>

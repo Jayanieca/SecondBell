@@ -117,7 +117,11 @@ function AppRoutes() {
     setInterfaceModeOverride,
     authReady,
     cloudSyncStatus,
+    cloudSyncError,
     lastSyncedAt,
+    prepareAuthSync,
+    syncAuthenticatedUser,
+    retryCloudSync,
     logout,
   } = useUserProfile();
 
@@ -162,7 +166,11 @@ function AppRoutes() {
           user={user}
           memoryOnly={memoryOnly}
           cloudSyncStatus={cloudSyncStatus}
+          cloudSyncError={cloudSyncError}
           lastSyncedAt={lastSyncedAt}
+          onPrepareAuthSync={prepareAuthSync}
+          onSyncAuthenticatedUser={syncAuthenticatedUser}
+          onRetryCloudSync={retryCloudSync}
           onLogout={logout}
         >
           <DocumentMetaSync />

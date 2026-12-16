@@ -84,7 +84,7 @@ export function SkillAssessmentPage({
   const hasPreselectedCareer = user.created;
   const hasSavedHistory = (user.diagnosticHistory ?? []).length > 0;
   const [viewMode, setViewMode] = useState<AssessmentViewMode>(
-    fromOnboarding ? 'setup' : user.diagnosticDraft ? 'entry' : 'entry'
+    fromOnboarding && !user.diagnosticDraft && !hasSavedHistory ? 'setup' : 'entry'
   );
   const [showCareerGridInSetup, setShowCareerGridInSetup] = useState<boolean>(
     !hasPreselectedCareer

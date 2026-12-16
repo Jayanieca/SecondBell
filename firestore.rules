@@ -60,7 +60,7 @@ service cloud.firestore {
     // Top-level project submissions
     match /submissions/{submissionId} {
       allow get: if isSignedIn() && (resource.data.studentUid == request.auth.uid || isReviewer());
-      allow list: if isSignedIn();
+      allow list: if isSignedIn() && (resource.data.studentUid == request.auth.uid || isReviewer());
       allow create: if isSignedIn() && 
                       isValidId(submissionId) && 
                       request.resource.data.studentUid == request.auth.uid &&

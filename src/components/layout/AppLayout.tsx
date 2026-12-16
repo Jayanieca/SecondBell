@@ -1,9 +1,12 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useLearningJourney } from '../../context/LearningJourneyContext';
+import type { AuthSyncOptions, AuthSyncOutcome } from '../../hooks/useUserProfile';
 import type { UserProfile } from '../../types/curriculum';
 import { consumePendingRedirect, setPendingRedirect } from '../../utils/authRedirect';
+import type { User as FirebaseUser } from '../../utils/firebase';
 import { resolveVisualMode } from '../../utils/visualModes';
 import { AmbientEnvironment } from '../environment/AmbientEnvironment';
 import { MobileBottomNav } from '../common/MobileBottomNav';
@@ -21,7 +24,14 @@ interface AppLayoutProps {
   user: UserProfile;
   memoryOnly: boolean;
   cloudSyncStatus?: 'synced' | 'saving' | 'offline' | 'guest';
+  cloudSyncError?: string | null;
   lastSyncedAt?: string;
+  onPrepareAuthSync?: (options: AuthSyncOptions) => void;
+  onSyncAuthenticatedUser?: (
+    user: FirebaseUser,
+    options?: AuthSyncOptions
+  ) => Promise<AuthSyncOutcome>;
+  onRetryCloudSync?: () => Promise<boolean>;
   onLogout?: () => void;
   children: ReactNode;
 }
@@ -30,7 +40,11 @@ export function AppLayout({
   user,
   memoryOnly,
   cloudSyncStatus,
+  cloudSyncError,
   lastSyncedAt,
+  onPrepareAuthSync,
+  onSyncAuthenticatedUser,
+  onRetryCloudSync,
   onLogout,
   children,
 }: AppLayoutProps) {
@@ -38,9 +52,10 @@ export function AppLayout({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [retryingSync, setRetryingSync] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { celebrating, nextAction } = useLearningJourney();
+  const { celebrating } = useLearningJourney();
 
   useEffect(() => {
     const syncVisibility = () => {
@@ -86,15 +101,52 @@ export function AppLayout({
     location.pathname.startsWith('/boss');
 
   const handleOpenAuth = (mode: 'login' | 'register' = 'login') => {
-    const continueDestination = user.created ? nextAction.to : '/character';
     if (!isLanding && location.pathname !== '/') {
       setPendingRedirect(`${location.pathname}${location.search}`);
     } else {
-      setPendingRedirect(continueDestination);
+      consumePendingRedirect();
     }
     setAuthMode(mode);
     setAuthModalOpen(true);
   };
+
+  const handleRetrySync = async () => {
+    if (!onRetryCloudSync || retryingSync) return;
+    setRetryingSync(true);
+    try {
+      await onRetryCloudSync();
+    } finally {
+      setRetryingSync(false);
+    }
+  };
+
+  const syncErrorBanner =
+    user.uid && cloudSyncError ? (
+      <div
+        role="alert"
+        className="border-b border-[#FBBF24]/35 bg-[#1B1406]/90 px-4 py-2.5 text-xs text-[#FDE68A] backdrop-blur-md"
+      >
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#FBBF24]" />
+            <span className="min-w-0 break-words">
+              <strong>Signed in — Cloud Firestore sync pending.</strong> Your progress is preserved locally ({cloudSyncError}).
+            </span>
+          </div>
+          {onRetryCloudSync && (
+            <button
+              type="button"
+              disabled={retryingSync}
+              onClick={handleRetrySync}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-3 py-1.5 font-semibold text-[#FDE68A] transition-colors hover:bg-[#FBBF24]/25 disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${retryingSync ? 'animate-spin' : ''}`} />
+              <span>{retryingSync ? 'Retrying...' : 'Retry Sync'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    ) : null;
 
   if (isCharacterStudio) {
     return (
@@ -108,6 +160,7 @@ export function AppLayout({
         >
           Skip to main content
         </a>
+        {syncErrorBanner}
         <main id="main-content" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}
         </main>
@@ -144,10 +197,16 @@ export function AppLayout({
           mobileMenuOpen={mobileMenuOpen}
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
           cloudSyncStatus={cloudSyncStatus}
+          cloudSyncError={cloudSyncError}
           lastSyncedAt={lastSyncedAt}
+          onPrepareAuthSync={onPrepareAuthSync}
+          onSyncAuthenticatedUser={onSyncAuthenticatedUser}
+          onRetryCloudSync={onRetryCloudSync}
           onLogout={onLogout}
           onOpenAuth={handleOpenAuth}
         />
+
+        {syncErrorBanner}
 
         <AnimatePresence>
           {mobileMenuOpen && (
@@ -253,13 +312,15 @@ export function AppLayout({
               open={authModalOpen}
               initialMode={authMode}
               onClose={() => setAuthModalOpen(false)}
+              onPrepareAuthSync={onPrepareAuthSync}
+              onSyncAuthenticatedUser={onSyncAuthenticatedUser}
               onSuccess={(profile) => {
                 setAuthModalOpen(false);
                 const pending = consumePendingRedirect();
                 if (pending && pending !== location.pathname) {
                   navigate(pending);
-                } else if (profile?.created && isLanding) {
-                  navigate('/dashboard');
+                } else if (isLanding) {
+                  navigate(profile?.created ? '/dashboard' : '/character');
                 }
               }}
               onContinueAsGuest={() => {

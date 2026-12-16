@@ -5,6 +5,7 @@ import type { UserProfile } from '../../types/curriculum';
 import type { CareerRoadmapPlan } from '../../utils/roadmapEngine';
 import { detectSkillGaps } from '../../utils/skillEvaluation';
 import { Button } from '../ui/Button';
+import { NovaMessageRenderer } from '../mentor/NovaMessageRenderer';
 
 interface RoadmapAiCoachPanelProps {
   user: UserProfile;
@@ -244,15 +245,19 @@ export function RoadmapAiCoachPanel({
               )}
               <div>
                 <span className="font-semibold text-[#C4B5FD]">
-                  {adviceIsLive ? 'Live AI Strategy Summary:' : 'Curriculum Strategy Summary (Fallback):'}
+                  {adviceIsLive ? 'Live AI Strategy Summary:' : 'Curriculum Strategy Summary (Offline Assistant):'}
                 </span>
-                <p className="mt-1 mb-0 leading-relaxed">{advice.strategySummary}</p>
+                <div className="mt-1">
+                  <NovaMessageRenderer text={advice.strategySummary} sender="nova" compact />
+                </div>
               </div>
               <div>
                 <span className="font-semibold text-[#22D3EE]">
                   Career Relevance ({plan.roleDisplayName}):
                 </span>
-                <p className="mt-1 mb-0 leading-relaxed">{advice.careerRelevance}</p>
+                <div className="mt-1">
+                  <NovaMessageRenderer text={advice.careerRelevance} sender="nova" compact />
+                </div>
               </div>
               {advice.stepBreakdown.length > 0 && (
                 <div>

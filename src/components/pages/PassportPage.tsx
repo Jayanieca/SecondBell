@@ -211,8 +211,31 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
         </div>
       </header>
 
+      {Object.values(exportSections).some((v) => !v) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#22D3EE]/30 bg-[#0B1528] px-4 py-2.5 text-xs text-[#A8B3CF] print:hidden">
+          <span>Some Skill Passport sections are hidden based on your Export filter selection.</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              setExportSections({
+                profile: true,
+                skills: true,
+                worlds: true,
+                coding: true,
+                projects: true,
+                achievements: true,
+                roadmap: true,
+              })
+            }
+          >
+            Show All Sections
+          </Button>
+        </div>
+      )}
+
       {/* A. STUDENT PROFILE HEADER */}
-      <section className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-4 sm:p-8 space-y-6 print:border-slate-300 print:p-4">
+      <section className={`sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-4 sm:p-8 space-y-6 print:border-slate-300 print:p-4 ${exportSections.profile ? '' : 'hidden print:hidden'}`}>
         <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-6">
           <div className="flex flex-col items-start sm:flex-row sm:items-center gap-4 sm:gap-6 min-w-0 flex-1">
             <PlayerAvatar user={user} size="lg" showBadge />
@@ -282,7 +305,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* B. DEMONSTRATED SKILLS TABLE */}
-      <section className="sb-card p-4 sm:p-6 space-y-4">
+      <section className={`sb-card p-4 sm:p-6 space-y-4 ${exportSections.skills ? '' : 'hidden print:hidden'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
             <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -360,7 +383,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* C. COMPLETED LEARNING WORLDS */}
-      <section className="sb-card p-4 sm:p-6 space-y-4">
+      <section className={`sb-card p-4 sm:p-6 space-y-4 ${exportSections.worlds ? '' : 'hidden print:hidden'}`}>
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
           <BookOpen className="h-4 w-4 shrink-0" />
           <span>Completed Learning Worlds (Track B)</span>
@@ -394,7 +417,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* D. CODING AND PRACTICAL EVIDENCE */}
-      <section className="sb-card p-4 sm:p-6 space-y-4">
+      <section className={`sb-card p-4 sm:p-6 space-y-4 ${exportSections.coding ? '' : 'hidden print:hidden'}`}>
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#8B5CF6]">
           <Code2 className="h-4 w-4 shrink-0" />
           <span>Coding Arena & Boss Battle Verifications</span>
@@ -428,7 +451,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* E. PROJECT PORTFOLIO */}
-      <section className="sb-card p-4 sm:p-6 space-y-4">
+      <section className={`sb-card p-4 sm:p-6 space-y-4 ${exportSections.projects ? '' : 'hidden print:hidden'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#FBBF24]">
             <FolderGit2 className="h-4 w-4 shrink-0" />
@@ -497,7 +520,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* F. PINNED ACHIEVEMENTS SHOWCASE */}
-      <section className="sb-card p-4 sm:p-6 space-y-4">
+      <section className={`sb-card p-4 sm:p-6 space-y-4 ${exportSections.achievements ? '' : 'hidden print:hidden'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#F472B6]">
             <Award className="h-4 w-4 shrink-0" />
@@ -529,7 +552,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* G. CAREER ROADMAP MILESTONES */}
-      <section className="sb-card p-4 sm:p-6 space-y-4">
+      <section className={`sb-card p-4 sm:p-6 space-y-4 ${exportSections.roadmap ? '' : 'hidden print:hidden'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
             <Route className="h-4 w-4 shrink-0" />

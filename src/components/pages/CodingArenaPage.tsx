@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -107,9 +107,24 @@ export function CodingArenaPage({
   onVisitLesson,
 }: CodingArenaPageProps) {
   const { levelId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { saveArenaDraft, incrementArenaFailure } = useLearningJourney();
+
+  const incomingNovaTransfer = (
+    location.state as {
+      novaCodeTransfer?: { code: string; language: string; fromLevelId?: string };
+    } | null
+  )?.novaCodeTransfer;
+  const [pendingNovaSnippet, setPendingNovaSnippet] = useState<{
+    code: string;
+    language: string;
+  } | null>(() =>
+    incomingNovaTransfer?.code
+      ? { code: incomingNovaTransfer.code, language: incomingNovaTransfer.language }
+      : null
+  );
 
   const resolvedId = levelId && levelsById[levelId] ? levelId : user.last || 'P1';
   const level = levelsById[resolvedId];
@@ -156,6 +171,15 @@ export function CodingArenaPage({
     if (level) onVisitLesson(level.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level?.id]);
+
+  useEffect(() => {
+    if (incomingNovaTransfer?.code) {
+      setPendingNovaSnippet({
+        code: incomingNovaTransfer.code,
+        language: incomingNovaTransfer.language,
+      });
+    }
+  }, [incomingNovaTransfer]);
 
   useEffect(() => {
     return () => {
@@ -752,6 +776,45 @@ export function CodingArenaPage({
                 <div className="rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A]/75 px-3.5 py-2 text-[11px] text-[#A8B3CF]">
                   {runtimeInfo.notice}
                 </div>
+
+                {pendingNovaSnippet && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#64F4C3]/35 bg-[#0A1F21] px-3.5 py-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#64F4C3]">
+                        Code snippet ready from NOVA ({pendingNovaSnippet.language})
+                      </div>
+                      <div className="text-[11px] text-[#A8B3CF]">
+                        Your current editor code stays untouched until you choose to insert it.
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          handleCodeChange(pendingNovaSnippet.code);
+                          const mappedLang = pendingNovaSnippet.language.toLowerCase() as EditorLanguageId;
+                          if (runtimeInfo.supportedLanguages.includes(mappedLang)) {
+                            setSelectedLang(mappedLang);
+                          }
+                          setPendingNovaSnippet(null);
+                          showToast('Snippet Inserted', 'Loaded NOVA example into the editor.', 'info');
+                        }}
+                      >
+                        Insert Snippet
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPendingNovaSnippet(null)}
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 <CodeEditorPane
                   value={currentCode}

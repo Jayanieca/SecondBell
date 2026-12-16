@@ -24,11 +24,13 @@ import {
   where,
   orderBy,
   limit,
+  OperationType,
+  logFirestoreError,
 } from '../../utils/firebase';
 import type { ProjectStatus, UserProfile } from '../../types/curriculum';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/ToastProvider';
-import { cleanForFirestore } from '../../hooks/useUserProfile';
+import { serializeForFirestore } from '../../utils/firestoreSerialize';
 
 export interface SubmissionRecord {
   id: string;
@@ -156,6 +158,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
           setSelectedSubmissionId(cloudList[0]?.id || '');
         }
       } catch (err: unknown) {
+        logFirestoreError(err, OperationType.LIST, 'submissions');
         if (!cancelled) {
           const msg =
             err instanceof Error ? err.message : 'Unable to query Firestore submissions.';
@@ -225,7 +228,11 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
     };
 
     try {
-      await setDoc(doc(db, 'submissions', activeSubmission.id), cleanForFirestore(updatedRecord), { merge: true });
+      await setDoc(
+        doc(db, 'submissions', activeSubmission.id),
+        serializeForFirestore(updatedRecord),
+        { merge: true }
+      );
       setSubmissions((prev) =>
         prev.map((s) => (s.id === activeSubmission.id ? updatedRecord : s))
       );
@@ -235,6 +242,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
         newStatus === 'Verified' ? 'success' : 'warning'
       );
     } catch (err: unknown) {
+      logFirestoreError(err, OperationType.UPDATE, `submissions/${activeSubmission.id}`);
       const msg = err instanceof Error ? err.message : 'Failed to update review record.';
       showToast('Review Error', msg, 'warning');
     } finally {

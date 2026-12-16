@@ -16,9 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import { useLearningJourney } from '../../context/LearningJourneyContext';
+import type { AuthSyncOptions, AuthSyncOutcome } from '../../hooks/useUserProfile';
 import { getEarnedXp, getPlayerRank } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import { consumePendingRedirect, setPendingRedirect } from '../../utils/authRedirect';
+import type { User as FirebaseUser } from '../../utils/firebase';
 import { useSoundEngine } from '../../utils/soundEngine';
 import { BellLogo } from '../artwork/BellLogo';
 import { NotificationDrawer } from '../common/NotificationDrawer';
@@ -36,7 +38,14 @@ interface TopNavProps {
   mobileMenuOpen: boolean;
   onToggleMobileMenu: () => void;
   cloudSyncStatus?: 'synced' | 'saving' | 'offline' | 'guest';
+  cloudSyncError?: string | null;
   lastSyncedAt?: string;
+  onPrepareAuthSync?: (options: AuthSyncOptions) => void;
+  onSyncAuthenticatedUser?: (
+    user: FirebaseUser,
+    options?: AuthSyncOptions
+  ) => Promise<AuthSyncOutcome>;
+  onRetryCloudSync?: () => Promise<boolean>;
   onLogout?: () => void;
   onOpenAuth?: (mode?: 'login' | 'register') => void;
 }
@@ -53,7 +62,11 @@ export function TopNav({
   mobileMenuOpen,
   onToggleMobileMenu,
   cloudSyncStatus = 'guest',
+  cloudSyncError,
   lastSyncedAt,
+  onPrepareAuthSync,
+  onSyncAuthenticatedUser,
+  onRetryCloudSync,
   onLogout,
   onOpenAuth,
 }: TopNavProps) {
@@ -117,7 +130,7 @@ export function TopNav({
     if (!isLanding && location.pathname !== '/') {
       setPendingRedirect(`${location.pathname}${location.search}`);
     } else {
-      setPendingRedirect(continueDestination);
+      consumePendingRedirect();
     }
     setAuthMode(mode);
     setAuthModalOpen(true);
@@ -267,12 +280,29 @@ export function TopNav({
             {isAuthenticated ? (
               <>
                 {!isLanding && (
-                  <span
-                    className="hidden h-9 items-center gap-1.5 rounded-xl border border-[#A8B3CF]/15 bg-[#0E1628]/70 px-2.5 font-mono text-[11px] sm:inline-flex"
-                    title={lastSyncedAt ? `Cloud synced at ${lastSyncedAt}` : 'Cloud sync active'}
+                  <button
+                    type="button"
+                    disabled={cloudSyncStatus !== 'offline' || !onRetryCloudSync}
+                    onClick={() => {
+                      if (cloudSyncStatus === 'offline' && onRetryCloudSync) {
+                        void onRetryCloudSync();
+                      }
+                    }}
+                    className={`hidden h-9 items-center gap-1.5 rounded-xl border px-2.5 font-mono text-[11px] sm:inline-flex ${
+                      cloudSyncStatus === 'offline'
+                        ? 'cursor-pointer border-[#FBBF24]/40 bg-[#1B1406]/80 hover:border-[#FBBF24]'
+                        : 'cursor-default border-[#A8B3CF]/15 bg-[#0E1628]/70'
+                    }`}
+                    title={
+                      cloudSyncError
+                        ? `Sync issue: ${cloudSyncError} (Click to retry)`
+                        : lastSyncedAt
+                        ? `Cloud synced at ${lastSyncedAt}`
+                        : 'Cloud sync active'
+                    }
                   >
                     {cloudSyncStatus === 'offline' ? (
-                      <CloudOff className="h-3.5 w-3.5 text-[#A8B3CF]" />
+                      <CloudOff className="h-3.5 w-3.5 text-[#FBBF24]" />
                     ) : (
                       <Cloud
                         className={`h-3.5 w-3.5 ${
@@ -280,14 +310,14 @@ export function TopNav({
                         }`}
                       />
                     )}
-                    <span className="text-[#CBD5E1]">
+                    <span className={cloudSyncStatus === 'offline' ? 'text-[#FDE68A]' : 'text-[#CBD5E1]'}>
                       {cloudSyncStatus === 'saving'
                         ? 'Saving'
                         : cloudSyncStatus === 'offline'
-                        ? 'Offline'
+                        ? 'Retry Sync'
                         : 'Synced'}
                     </span>
-                  </span>
+                  </button>
                 )}
 
                 {isLanding && (
@@ -387,13 +417,15 @@ export function TopNav({
             open={authModalOpen}
             initialMode={authMode}
             onClose={() => setAuthModalOpen(false)}
+            onPrepareAuthSync={onPrepareAuthSync}
+            onSyncAuthenticatedUser={onSyncAuthenticatedUser}
             onSuccess={(profile) => {
               setAuthModalOpen(false);
               const pending = consumePendingRedirect();
               if (pending && pending !== location.pathname) {
                 navigate(pending);
-              } else if (profile?.created && isLanding) {
-                navigate('/dashboard');
+              } else if (isLanding) {
+                navigate(profile?.created ? '/dashboard' : '/character');
               }
             }}
             onContinueAsGuest={() => {

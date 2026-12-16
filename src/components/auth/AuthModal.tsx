@@ -9,15 +9,20 @@ import {
   doc,
   getDoc,
   googleProvider,
+  logFirestoreError,
+  OperationType,
   sendPasswordResetEmail,
   setDoc,
   signInWithEmailAndPassword,
   signInWithPopup,
+  updateProfile,
+  type User as FirebaseUser,
 } from '../../utils/firebase';
+import { serializeForFirestore } from '../../utils/firestoreSerialize';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/ToastProvider';
-import { cleanForFirestore } from '../../hooks/useUserProfile';
+import type { AuthSyncOptions, AuthSyncOutcome } from '../../hooks/useUserProfile';
 
 interface AuthModalProps {
   open: boolean;
@@ -27,27 +32,55 @@ interface AuthModalProps {
   onSuccess: (profile?: UserProfile) => void;
   onContinueAsGuest: () => void;
   localGuestProfile: UserProfile;
+  onPrepareAuthSync?: (options: AuthSyncOptions) => void;
+  onSyncAuthenticatedUser?: (
+    user: FirebaseUser,
+    options?: AuthSyncOptions
+  ) => Promise<AuthSyncOutcome>;
 }
 
-function formatAuthError(err: unknown): string {
+export function formatAuthError(err: unknown, hostname?: string): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
   const raw = err instanceof Error ? err.message : 'Authentication request failed.';
-  if (raw.includes('popup-closed-by-user') || raw.includes('cancelled-popup-request')) {
+  const combined = `${code} ${raw}`;
+  const currentHost =
+    hostname || (typeof window !== 'undefined' ? window.location.hostname : 'this domain');
+
+  if (combined.includes('auth/operation-not-allowed') || combined.includes('operation-not-allowed')) {
+    return 'This sign-in provider is currently disabled in Firebase Authentication for project gen-lang-client-0558652673. Enable Google or Email/Password in Firebase Console, or continue as a Guest.';
+  }
+  if (combined.includes('auth/unauthorized-domain') || combined.includes('unauthorized-domain')) {
+    return `The preview domain "${currentHost}" is not in Firebase Authorized Domains for project gen-lang-client-0558652673. Add "${currentHost}" in Firebase Console → Authentication → Settings → Authorized domains, or continue as a Guest.`;
+  }
+  if (combined.includes('popup-closed-by-user') || combined.includes('cancelled-popup-request')) {
     return 'Sign-in popup was closed or cancelled. Try again or use email sign-in.';
   }
-  if (raw.includes('popup-blocked')) {
+  if (combined.includes('popup-blocked')) {
     return 'Google sign-in popup was blocked by browser restrictions. Please allow popups or use email sign-in.';
   }
-  if (raw.includes('invalid-credential') || raw.includes('wrong-password')) {
+  if (combined.includes('invalid-credential') || combined.includes('wrong-password')) {
     return 'Incorrect email or password. Please check your credentials and try again.';
   }
-  if (raw.includes('email-already-in-use')) {
+  if (combined.includes('email-already-in-use')) {
     return 'An account already exists with this email. Switch to Sign In instead.';
   }
-  if (raw.includes('weak-password')) {
+  if (combined.includes('account-exists-with-different-credential')) {
+    return 'An account already exists with this email using a different sign-in method.';
+  }
+  if (combined.includes('weak-password')) {
     return 'Choose a stronger password with at least 6 characters.';
   }
-  if (raw.includes('user-not-found')) {
+  if (combined.includes('user-not-found')) {
     return 'No account found with that email. Create a new account or check the address.';
+  }
+  if (combined.includes('network-request-failed')) {
+    return 'Network error while reaching Firebase Authentication. Check your connection and try again.';
+  }
+  if (combined.includes('too-many-requests')) {
+    return 'Too many sign-in attempts. Please wait a moment and try again.';
   }
   return raw;
 }
@@ -60,6 +93,8 @@ export function AuthModal({
   onSuccess,
   onContinueAsGuest,
   localGuestProfile,
+  onPrepareAuthSync,
+  onSyncAuthenticatedUser,
 }: AuthModalProps) {
   const { showToast } = useToast();
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
@@ -85,13 +120,85 @@ export function AuthModal({
     (localGuestProfile.diagnosticHistory?.length ?? 0) > 0 ||
     localGuestProfile.role !== (roles[0] ?? 'Web developer');
 
+  const fallbackSyncProfile = async (
+    firebaseUser: FirebaseUser,
+    options?: AuthSyncOptions
+  ): Promise<AuthSyncOutcome> => {
+    let profileToUse: UserProfile = {
+      ...(options?.importGuestData !== false && hasGuestProgress
+        ? localGuestProfile
+        : {
+            ...localGuestProfile,
+            name: options?.displayName || firebaseUser.displayName || 'Explorer',
+            created: false,
+          }),
+      uid: firebaseUser.uid,
+      email: firebaseUser.email || email.trim(),
+      name:
+        options?.displayName ||
+        firebaseUser.displayName ||
+        localGuestProfile.name ||
+        'Explorer',
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+      const userRef = doc(db, 'users', firebaseUser.uid);
+      const snap = await getDoc(userRef);
+      if (snap.exists()) {
+        profileToUse = snap.data() as UserProfile;
+      } else {
+        await setDoc(userRef, serializeForFirestore(profileToUse), { merge: true });
+      }
+      return { profile: profileToUse, synced: true };
+    } catch (syncErr: unknown) {
+      logFirestoreError(syncErr, OperationType.WRITE, `users/${firebaseUser.uid}`);
+      return {
+        profile: profileToUse,
+        synced: false,
+        error: syncErr instanceof Error ? syncErr.message : 'Cloud sync failed.',
+      };
+    }
+  };
+
+  const completeSignIn = async (
+    firebaseUser: FirebaseUser,
+    options: AuthSyncOptions,
+    welcomePrefix: string
+  ) => {
+    const outcome = onSyncAuthenticatedUser
+      ? await onSyncAuthenticatedUser(firebaseUser, options)
+      : await fallbackSyncProfile(firebaseUser, options);
+
+    if (outcome.synced) {
+      showToast(
+        options.mode === 'register' ? 'Account Created' : 'Signed In',
+        `${welcomePrefix} ${outcome.profile.name}!`,
+        'success'
+      );
+    } else {
+      showToast(
+        'Signed In · Cloud Sync Pending',
+        'Authentication succeeded, and your local progress is preserved. Use Retry Sync if Firestore stays offline.',
+        'warning'
+      );
+    }
+
+    setLoading(false);
+    onSuccess(outcome.profile);
+    onClose();
+  };
+
   const handleGoogleAuth = async () => {
     setLoading(true);
     setErrorMsg(null);
-    let user;
+    const syncOptions: AuthSyncOptions = { mode: 'login', importGuestData };
+    onPrepareAuthSync?.(syncOptions);
+
+    let firebaseUser: FirebaseUser;
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      user = result.user;
+      firebaseUser = result.user;
     } catch (err: unknown) {
       const msg = formatAuthError(err);
       setErrorMsg(msg);
@@ -100,41 +207,7 @@ export function AuthModal({
       return;
     }
 
-    let profileToUse: UserProfile = {
-      ...(importGuestData && hasGuestProgress
-        ? localGuestProfile
-        : {
-            ...localGuestProfile,
-            name: user.displayName || 'Explorer',
-            created: localGuestProfile.created,
-          }),
-      uid: user.uid,
-      email: user.email || email,
-      name: user.displayName || localGuestProfile.name || 'Explorer',
-      updatedAt: new Date().toISOString(),
-    };
-
-    try {
-      const userRef = doc(db, 'users', user.uid);
-      const snap = await getDoc(userRef);
-      if (snap.exists()) {
-        profileToUse = snap.data() as UserProfile;
-      } else {
-        await setDoc(userRef, cleanForFirestore(profileToUse));
-      }
-      showToast(
-        'Signed In',
-        `Welcome${snap.exists() ? ' back' : ''}, ${profileToUse.name}!`,
-        'success'
-      );
-    } catch (syncErr: unknown) {
-      console.warn('Firestore sync warning during Google sign-in:', syncErr);
-      showToast('Cloud Sync Notice', 'Authenticated successfully, but cloud sync is running in offline mode.', 'warning');
-    } finally {
-      setLoading(false);
-      onSuccess(profileToUse);
-      onClose();
-    }
+    await completeSignIn(firebaseUser, syncOptions, 'Welcome,');
   };
 
   const handleEmailAuth = async (e: FormEvent) => {
@@ -142,8 +215,8 @@ export function AuthModal({
     setLoading(true);
     setErrorMsg(null);
 
-    try {
-      if (mode === 'forgot') {
+    if (mode === 'forgot') {
+      try {
         if (!email.trim()) {
           throw new Error('Please enter your email address first.');
         }
@@ -154,55 +227,53 @@ export function AuthModal({
           'success'
         );
         setMode('login');
-        setLoading(false);
-        return;
-      }
-
-      let user;
-      if (mode === 'register') {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        user = cred.user;
-      } else {
-        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        user = cred.user;
-      }
-
-      let profileToUse: UserProfile = {
-        ...localGuestProfile,
-        uid: user.uid,
-        email: email.trim(),
-        name: displayName.trim() || localGuestProfile.name || 'Explorer',
-        created: localGuestProfile.created,
-        updatedAt: new Date().toISOString(),
-      };
-
-      try {
-        const userRef = doc(db, 'users', user.uid);
-        const snap = await getDoc(userRef);
-        if (snap.exists() && mode !== 'register') {
-          profileToUse = snap.data() as UserProfile;
-        } else {
-          await setDoc(userRef, cleanForFirestore(profileToUse));
-        }
-        showToast(
-          mode === 'register' ? 'Account Created' : 'Signed In',
-          mode === 'register' ? 'Your Second Bell account is ready.' : `Welcome back, ${profileToUse.name}!`,
-          'success'
-        );
-      } catch (syncErr: unknown) {
-        console.warn('Firestore sync warning during email auth:', syncErr);
-        showToast('Cloud Sync Notice', 'Authenticated successfully, but cloud sync is running in offline mode.', 'warning');
+      } catch (err: unknown) {
+        const msg = formatAuthError(err);
+        setErrorMsg(msg);
+        showToast('Password Reset Notice', msg, 'warning');
       } finally {
         setLoading(false);
-        onSuccess(profileToUse);
-        onClose();
+      }
+      return;
+    }
+
+    const trimmedName = displayName.trim().slice(0, 24);
+    const syncOptions: AuthSyncOptions = {
+      mode,
+      importGuestData,
+      ...(trimmedName ? { displayName: trimmedName } : {}),
+    };
+    onPrepareAuthSync?.(syncOptions);
+
+    let firebaseUser: FirebaseUser;
+    try {
+      if (mode === 'register') {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        firebaseUser = cred.user;
+        if (trimmedName) {
+          try {
+            await updateProfile(firebaseUser, { displayName: trimmedName });
+          } catch {
+            // non-fatal display name update
+          }
+        }
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        firebaseUser = cred.user;
       }
     } catch (err: unknown) {
       const msg = formatAuthError(err);
       setErrorMsg(msg);
       showToast('Authentication Notice', msg, 'warning');
       setLoading(false);
+      return;
     }
+
+    await completeSignIn(
+      firebaseUser,
+      syncOptions,
+      mode === 'register' ? 'Account ready,' : 'Welcome back,'
+    );
   };
 
   return (
@@ -227,7 +298,7 @@ export function AuthModal({
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 p-3 text-xs text-[#FCA5A5]"
+            className="rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 p-3 text-xs leading-relaxed text-[#FCA5A5]"
           >
             {errorMsg}
           </div>

@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { isLevelCompleted, levels } from '../data/loadCurriculum';
 import type {
   NovaChatMessage,
   NovaConversation,
@@ -15,7 +16,6 @@ import type {
   UserProfile,
 } from '../types/curriculum';
 import {
-  auth,
   db,
   collection,
   doc,
@@ -26,8 +26,10 @@ import {
   query,
   orderBy,
   limit,
+  OperationType,
+  logFirestoreError,
 } from '../utils/firebase';
-import { cleanForFirestore } from '../hooks/useUserProfile';
+import { serializeForFirestore } from '../utils/firestoreSerialize';
 
 const GUEST_CONVOS_KEY = 'secondbell.nova.conversations.v1';
 const GUEST_MSGS_KEY = 'secondbell.nova.messages.v1';
@@ -59,6 +61,7 @@ interface NovaContextValue {
   ) => Promise<void>;
   stopGeneration: () => void;
   retryLastMessage: () => Promise<void>;
+  regenerateLastResponse: () => Promise<void>;
   toggleBookmarkMessage: (messageId: string) => void;
   updateLearningMemory: (updates: Partial<NovaLearningMemory>) => void;
   clearLearningMemory: () => void;
@@ -84,6 +87,29 @@ export function useNova() {
   return ctx;
 }
 
+function dedupeAndSortMessages(list: NovaChatMessage[]): NovaChatMessage[] {
+  const seen = new Map<string, NovaChatMessage>();
+  for (const item of list) {
+    if (!item || !item.id || typeof item.text !== 'string') continue;
+    seen.set(item.id, item);
+  }
+  return Array.from(seen.values()).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+}
+
+function summarizeExperience(user: UserProfile): string {
+  const parts: string[] = [];
+  if (user.studentBackground?.previousExperience) {
+    parts.push(`experience=${user.studentBackground.previousExperience}`);
+  }
+  if (user.studentBackground?.familiarLanguages?.length) {
+    parts.push(`familiar=${user.studentBackground.familiarLanguages.join(', ')}`);
+  }
+  if (user.studentBackground?.projectExperience) {
+    parts.push(`projects=${user.studentBackground.projectExperience}`);
+  }
+  return parts.join('; ');
+}
+
 interface NovaProviderProps {
   user: UserProfile;
   children: ReactNode;
@@ -106,11 +132,13 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [novaActivated, setNovaActivated] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<NovaConnectionStatus>('connecting');
-  const [statusMessage, setStatusMessage] = useState('Checking NOVA AI status...');
+  const [statusMessage, setStatusMessage] = useState('Checking assistant status...');
   const abortControllerRef = useRef<AbortController | null>(null);
   const healthCheckedRef = useRef(false);
-
   const activeUid = user.uid;
+  const prevUidRef = useRef<string | undefined>(activeUid);
+  const messagesRef = useRef<NovaChatMessage[]>(messages);
+  messagesRef.current = messages;
 
   useEffect(() => {
     return () => {
@@ -118,11 +146,38 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     };
   }, []);
 
+  // Reset in-memory conversation state immediately on logout or account switch to avoid data leakage
+  useEffect(() => {
+    if (prevUidRef.current !== activeUid) {
+      prevUidRef.current = activeUid;
+      abortControllerRef.current?.abort();
+      setIsGenerating(false);
+      setConversations([]);
+      setActiveConversationId('');
+      setMessages([]);
+      if (!activeUid) {
+        try {
+          const raw = window.localStorage.getItem(GUEST_MEMORY_KEY);
+          if (raw) {
+            setLearningMemory(JSON.parse(raw) as NovaLearningMemory);
+            return;
+          }
+        } catch {
+          // fallback
+        }
+      }
+      setLearningMemory({
+        ...DEFAULT_MEMORY,
+        careerObjective: user.role || 'Software Engineer',
+      });
+    }
+  }, [activeUid, user.role]);
+
   const ensureNovaReady = useCallback(() => {
     setNovaActivated(true);
   }, []);
 
-  // Check server Gemini availability lazily only after NOVA is opened or visited
+  // Check server AI/offline availability lazily once NOVA is opened or visited
   useEffect(() => {
     if (!novaActivated || healthCheckedRef.current) return;
     healthCheckedRef.current = true;
@@ -133,16 +188,16 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
         if (cancelled) return;
         if (data.geminiConfigured) {
           setConnectionStatus('live');
-          setStatusMessage(`NOVA Live (${data.geminiModel || 'Gemini'})`);
+          setStatusMessage(`Live AI (${data.geminiModel || 'Gemini'})`);
         } else {
           setConnectionStatus('fallback');
-          setStatusMessage('NOVA Curriculum Advisor (Offline Fallback)');
+          setStatusMessage('Offline Study Assistant');
         }
       })
       .catch(() => {
         if (!cancelled) {
           setConnectionStatus('offline');
-          setStatusMessage('NOVA Offline Study Assistance');
+          setStatusMessage('Offline Study Assistant');
         }
       });
     return () => {
@@ -150,7 +205,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     };
   }, [novaActivated]);
 
-  // Restore cloud learning memory when authenticated (only once NOVA is activated)
+  // Restore learning memory
   useEffect(() => {
     if (!novaActivated) return;
     let isCancelled = false;
@@ -203,61 +258,21 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     };
   }, [novaActivated, activeUid, user.role]);
 
-  // 1. Initial Load of Conversations based on Auth State (deferred until activated)
+  // Load conversations based on Auth State (deferred until NOVA activated)
   useEffect(() => {
     if (!novaActivated) return;
     let isCancelled = false;
-
-    async function loadConversations() {
-      if (activeUid) {
-        // Authenticated Student: Load from Firestore
-        try {
-          const colRef = collection(db, 'users', activeUid, 'mentorConversations');
-          const q = query(colRef, orderBy('updatedAt', 'desc'), limit(50));
-          const snap = await getDocs(q);
-
-          if (!isCancelled) {
-            const list: NovaConversation[] = [];
-            snap.forEach((d) => {
-              list.push(d.data() as NovaConversation);
-            });
-
-            if (list.length > 0) {
-              setConversations(list);
-              setActiveConversationId(list[0].id);
-            } else {
-              // Create default welcome conversation in Firestore
-              const defaultId = `conv-${Date.now()}`;
-              const defaultConv: NovaConversation = {
-                id: defaultId,
-                title: `${user.role || 'Explorer'} Welcome Session`,
-                levelId: user.last || 'P1',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-                messageCount: 1,
-              };
-              setConversations([defaultConv]);
-              setActiveConversationId(defaultId);
-              void setDoc(doc(db, 'users', activeUid, 'mentorConversations', defaultId), defaultConv);
-            }
-          }
-        } catch (err) {
-          console.warn('Firestore mentor load error, falling back to local memory:', err);
-          loadGuestConversations();
-        }
-      } else {
-        loadGuestConversations();
-      }
-    }
 
     function loadGuestConversations() {
       try {
         const raw = window.localStorage.getItem(GUEST_CONVOS_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as NovaConversation[];
-          if (parsed.length > 0) {
+          if (parsed.length > 0 && !isCancelled) {
             setConversations(parsed);
-            setActiveConversationId(parsed[0].id);
+            setActiveConversationId((curr) =>
+              curr && parsed.some((c) => c.id === curr) ? curr : parsed[0].id
+            );
             return;
           }
         }
@@ -265,7 +280,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
         // ignore
       }
 
-      // Default initial guest session
+      if (isCancelled) return;
       const defaultId = 'guest-session-1';
       const defaultConv: NovaConversation = {
         id: defaultId,
@@ -279,6 +294,55 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       setActiveConversationId(defaultId);
     }
 
+    async function loadConversations() {
+      if (activeUid) {
+        try {
+          const colRef = collection(db, 'users', activeUid, 'mentorConversations');
+          const q = query(colRef, orderBy('updatedAt', 'desc'), limit(50));
+          const snap = await getDocs(q);
+
+          if (!isCancelled) {
+            const list: NovaConversation[] = [];
+            snap.forEach((d) => {
+              list.push(d.data() as NovaConversation);
+            });
+
+            if (list.length > 0) {
+              setConversations(list);
+              setActiveConversationId((curr) =>
+                curr && list.some((c) => c.id === curr) ? curr : list[0].id
+              );
+            } else {
+              const defaultId = `conv-${Date.now()}`;
+              const defaultConv: NovaConversation = {
+                id: defaultId,
+                title: `${user.role || 'Explorer'} Study Session`,
+                levelId: user.last || 'P1',
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                messageCount: 1,
+              };
+              setConversations([defaultConv]);
+              setActiveConversationId(defaultId);
+              const convPath = `users/${activeUid}/mentorConversations/${defaultId}`;
+              void setDoc(
+                doc(db, 'users', activeUid, 'mentorConversations', defaultId),
+                serializeForFirestore(defaultConv),
+                { merge: true }
+              ).catch((err) => {
+                logFirestoreError(err, OperationType.WRITE, convPath);
+              });
+            }
+          }
+        } catch (err) {
+          logFirestoreError(err, OperationType.LIST, `users/${activeUid}/mentorConversations`);
+          loadGuestConversations();
+        }
+      } else {
+        loadGuestConversations();
+      }
+    }
+
     void loadConversations();
 
     return () => {
@@ -286,10 +350,35 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     };
   }, [novaActivated, activeUid, user.role, user.last]);
 
-  // 2. Load Messages when Active Conversation changes
+  // Load messages for active conversation cleanly with deduplication
   useEffect(() => {
     if (!activeConversationId) return;
     let isCancelled = false;
+
+    const createWelcomeMessage = (): NovaChatMessage => ({
+      id: `welcome-${activeConversationId}`,
+      conversationId: activeConversationId,
+      sender: 'nova',
+      text: `Hi! I'm NOVA, your study companion in SECOND BELL. Ask me to explain a concept, walk through an example, give a progressive hint, or help plan your next quest.`,
+      timestamp: new Date().toISOString(),
+      model: 'nova-welcome',
+    });
+
+    function loadGuestMessages() {
+      try {
+        const raw = window.localStorage.getItem(`${GUEST_MSGS_KEY}_${activeConversationId}`);
+        if (raw && !isCancelled) {
+          const parsed = dedupeAndSortMessages(JSON.parse(raw) as NovaChatMessage[]);
+          setMessages(parsed.length > 0 ? parsed : [createWelcomeMessage()]);
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      if (!isCancelled) {
+        setMessages([createWelcomeMessage()]);
+      }
+    }
 
     async function loadMessages() {
       if (activeUid) {
@@ -310,21 +399,8 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
             snap.forEach((d) => {
               list.push(d.data() as NovaChatMessage);
             });
-
-            if (list.length > 0) {
-              setMessages(list);
-            } else {
-              setMessages([
-                {
-                  id: 'init-msg',
-                  conversationId: activeConversationId,
-                  sender: 'nova',
-                  text: `Hello ${user.name || 'Explorer'}! I am NOVA. Ask me a concept question, request progressive hints, or explore your study plan.`,
-                  timestamp: new Date().toISOString(),
-                  model: 'gemini-3.5-flash-lite',
-                },
-              ]);
-            }
+            const cleaned = dedupeAndSortMessages(list);
+            setMessages(cleaned.length > 0 ? cleaned : [createWelcomeMessage()]);
           }
         } catch {
           loadGuestMessages();
@@ -334,38 +410,14 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       }
     }
 
-    function loadGuestMessages() {
-      try {
-        const raw = window.localStorage.getItem(`${GUEST_MSGS_KEY}_${activeConversationId}`);
-        if (raw) {
-          const parsed = JSON.parse(raw) as NovaChatMessage[];
-          setMessages(parsed);
-          return;
-        }
-      } catch {
-        // ignore
-      }
-
-      setMessages([
-        {
-          id: 'welcome-msg',
-          conversationId: activeConversationId,
-          sender: 'nova',
-          text: `Hello ${user.name || 'Explorer'}! I am NOVA, your learning companion. Ask me a concept question, request progressive hints, or explore your roadmap.`,
-          timestamp: new Date().toISOString(),
-          model: 'gemini-3.5-flash-lite',
-        },
-      ]);
-    }
-
     void loadMessages();
 
     return () => {
       isCancelled = true;
     };
-  }, [activeConversationId, activeUid, user.name]);
+  }, [activeConversationId, activeUid]);
 
-  // Persist guest conversations to localStorage
+  // Persist guest conversations
   useEffect(() => {
     if (!activeUid && conversations.length > 0) {
       try {
@@ -376,7 +428,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     }
   }, [conversations, activeUid]);
 
-  // Persist guest messages to localStorage
+  // Persist guest messages
   useEffect(() => {
     if (!activeUid && activeConversationId && messages.length > 0) {
       try {
@@ -402,7 +454,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       const newId = `conv-${Date.now()}`;
       const newConv: NovaConversation = {
         id: newId,
-        title: initialTitle || (levelId ? `Lesson ${levelId} Exploration` : 'New Study Session'),
+        title: initialTitle || (levelId ? `${levelId} Study Session` : 'New Study Session'),
         levelId: levelId || user.last || 'P1',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -414,7 +466,14 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       setMessages([]);
 
       if (activeUid) {
-        void setDoc(doc(db, 'users', activeUid, 'mentorConversations', newId), newConv);
+        const convPath = `users/${activeUid}/mentorConversations/${newId}`;
+        void setDoc(
+          doc(db, 'users', activeUid, 'mentorConversations', newId),
+          serializeForFirestore(newConv),
+          { merge: true }
+        ).catch((err) => {
+          logFirestoreError(err, OperationType.WRITE, convPath);
+        });
       }
 
       return newId;
@@ -435,10 +494,11 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       }
 
       if (activeUid) {
+        const convPath = `users/${activeUid}/mentorConversations/${id}`;
         try {
           await deleteDoc(doc(db, 'users', activeUid, 'mentorConversations', id));
         } catch (err) {
-          console.warn('Failed to delete cloud conversation:', err);
+          logFirestoreError(err, OperationType.DELETE, convPath);
         }
       } else {
         window.localStorage.removeItem(`${GUEST_MSGS_KEY}_${id}`);
@@ -457,14 +517,15 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       );
 
       if (activeUid) {
+        const convPath = `users/${activeUid}/mentorConversations/${id}`;
         try {
           await setDoc(
             doc(db, 'users', activeUid, 'mentorConversations', id),
-            { title: trimmed, updatedAt: new Date().toISOString() },
+            serializeForFirestore({ title: trimmed, updatedAt: new Date().toISOString() }),
             { merge: true }
           );
         } catch (err) {
-          console.warn('Failed to rename cloud conversation:', err);
+          logFirestoreError(err, OperationType.UPDATE, convPath);
         }
       }
     },
@@ -476,104 +537,122 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
       setIsGenerating(false);
-      setStatusMessage('Generation stopped by student.');
     }
   }, []);
 
-  const sendMessage = useCallback(
-    async (text: string, context?: { levelId?: string; mode?: string }) => {
-      const trimmed = text.trim();
-      if (!trimmed || isGenerating) return;
+  const buildStudentContextPayload = useCallback(
+    (levelId: string) => {
+      const completedLevelIds = levels
+        .filter((l) => isLevelCompleted(l.id, user))
+        .map((l) => l.id);
+      const passedQuizLevelIds = Object.entries(user.scores ?? {})
+        .filter(([, score]) => score >= 4)
+        .map(([id]) => id);
+      const matchingDraft = Object.values(user.arenaDrafts ?? {}).find(
+        (d) => d?.key.startsWith(`${levelId}-`) && Boolean(d.lastError)
+      );
 
-      const convId = activeConversationId || createNewConversation(context?.levelId);
-      const userMsgId = `msg-${Date.now()}`;
-      const userMsg: NovaChatMessage = {
-        id: userMsgId,
-        conversationId: convId,
-        sender: 'user',
-        text: trimmed,
-        timestamp: new Date().toISOString(),
-        contextLevelId: context?.levelId || activeConversation?.levelId,
+      return {
+        preferredStyle: learningMemory.enabled ? learningMemory.preferredStyle : 'simple',
+        programmingLanguage: learningMemory.enabled ? learningMemory.programmingLanguage : 'Python',
+        careerObjective: user.role || learningMemory.careerObjective || 'Software developer',
+        exploringBeforeDeciding: Boolean(user.exploringBeforeDeciding),
+        experienceSummary: summarizeExperience(user),
+        completedLevelIds,
+        passedQuizLevelIds,
+        revisionTopics: learningMemory.enabled ? learningMemory.revisionTopics : [],
+        lastError: matchingDraft?.lastError,
+        personalizationEnabled: learningMemory.enabled,
       };
+    },
+    [learningMemory, user]
+  );
 
-      setMessages((prev) => [...prev, userMsg]);
+  const requestNovaReply = useCallback(
+    async (
+      convId: string,
+      promptText: string,
+      historySource: NovaChatMessage[],
+      context?: { levelId?: string; mode?: string }
+    ) => {
       setIsGenerating(true);
-      setConnectionStatus('connecting');
-      setStatusMessage('Connecting to Gemini 3.5...');
-
-      if (activeUid) {
-        void setDoc(
-          doc(db, 'users', activeUid, 'mentorConversations', convId, 'messages', userMsgId),
-          userMsg
-        );
-      }
-
-      // Auto-update conversation title if it's the first user question
-      if (messages.length <= 1) {
-        const autoTitle = trimmed.length > 38 ? `${trimmed.slice(0, 36)}...` : trimmed;
-        void renameConversation(convId, autoTitle);
-      }
-
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      try {
-        const memoryPrompt = learningMemory.enabled
-          ? `[Student Learning Profile: Style=${learningMemory.preferredStyle}, Language=${learningMemory.programmingLanguage}, Career=${user.role}]`
-          : '';
+      const resolvedLevelId = context?.levelId || activeConversation?.levelId || user.last || 'P1';
+      const historyPayload = historySource
+        .filter((m) => m.model !== 'nova-welcome')
+        .slice(-10)
+        .map((m) => ({ sender: m.sender, text: m.text }));
 
+      try {
         const res = await fetch('/api/mentor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
-            levelId: context?.levelId || activeConversation?.levelId || user.last || 'P1',
-            action: context?.mode || 'custom_question',
-            question: `${memoryPrompt}\n${trimmed}`,
-            role: user.role,
+            message: promptText,
+            history: historyPayload,
+            lessonContext: {
+              levelId: resolvedLevelId,
+              mode: context?.mode || 'general',
+            },
+            studentContext: buildStudentContextPayload(resolvedLevelId),
           }),
         });
 
         const data = (await res.json()) as {
           configured?: boolean;
           live?: boolean;
+          connectionMode?: 'live' | 'offline_assistant' | 'quota_exhausted';
+          statusReason?: string;
           model?: string;
           reply?: string;
           error?: string;
         };
 
         const replyText =
-          data.reply || data.error || 'Here are the curriculum guidelines and saved hints for this topic.';
+          data.reply ||
+          data.error ||
+          'I could not complete that request right now. Please try asking again.';
 
-        const novaMsgId = `msg-nova-${Date.now()}`;
-        const isFallback =
-          data.live === false ||
-          data.configured === false ||
-          Boolean(data.model?.includes('fallback')) ||
-          Boolean(data.model?.includes('synthesized'));
+        const novaMsgId = `msg-nova-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const isLive = data.live === true && data.connectionMode === 'live';
+        const isQuota =
+          data.connectionMode === 'quota_exhausted' || data.statusReason === 'quota_exhausted';
+
         const novaMsg: NovaChatMessage = {
           id: novaMsgId,
           conversationId: convId,
           sender: 'nova',
           text: replyText,
           timestamp: new Date().toISOString(),
-          model: data.model || 'curriculum-advisor (offline fallback)',
-          contextLevelId: context?.levelId,
+          model: isLive ? data.model || 'gemini-live' : 'offline-study-assistant',
+          ...(context?.levelId ? { contextLevelId: context.levelId } : {}),
         };
 
-        setMessages((prev) => [...prev, novaMsg]);
-        setConnectionStatus(isFallback ? 'fallback' : 'live');
-        setStatusMessage(
-          isFallback
-            ? 'NOVA Curriculum Advisor (Offline Fallback)'
-            : `NOVA Live (${data.model || 'Gemini'})`
-        );
+        setMessages((prev) => dedupeAndSortMessages([...prev, novaMsg]));
+
+        if (isLive) {
+          setConnectionStatus('live');
+          setStatusMessage(`Live AI (${data.model || 'Gemini'})`);
+        } else if (isQuota) {
+          setConnectionStatus('quota_exhausted');
+          setStatusMessage('Quota Limit · Offline Study Assistant');
+        } else {
+          setConnectionStatus('fallback');
+          setStatusMessage('Offline Study Assistant');
+        }
 
         if (activeUid) {
+          const msgPath = `users/${activeUid}/mentorConversations/${convId}/messages/${novaMsgId}`;
           void setDoc(
             doc(db, 'users', activeUid, 'mentorConversations', convId, 'messages', novaMsgId),
-            novaMsg
-          );
+            serializeForFirestore(novaMsg),
+            { merge: true }
+          ).catch((err) => {
+            logFirestoreError(err, OperationType.WRITE, msgPath);
+          });
         }
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') {
@@ -585,18 +664,59 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
           id: fallbackMsgId,
           conversationId: convId,
           sender: 'nova',
-          text: 'I am currently operating in offline study assistance mode. You can continue reviewing the structured lesson notes and code examples in your quest pane.',
+          text: 'I could not reach the study server right now, so responses are temporarily paused. Check your connection and try again.',
           timestamp: new Date().toISOString(),
           model: 'offline-study-assistant',
         };
 
-        setMessages((prev) => [...prev, fallbackMsg]);
+        setMessages((prev) => dedupeAndSortMessages([...prev, fallbackMsg]));
         setConnectionStatus('offline');
-        setStatusMessage('Offline Study Assistance');
+        setStatusMessage('Offline · Server Unreachable');
       } finally {
         setIsGenerating(false);
         abortControllerRef.current = null;
       }
+    },
+    [activeConversation?.levelId, activeUid, buildStudentContextPayload, user.last]
+  );
+
+  const sendMessage = useCallback(
+    async (text: string, context?: { levelId?: string; mode?: string }) => {
+      const trimmed = text.trim();
+      if (!trimmed || isGenerating) return;
+
+      const convId = activeConversationId || createNewConversation(context?.levelId);
+      const userMsgId = `msg-user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const resolvedUserLevelId = context?.levelId || activeConversation?.levelId;
+      const userMsg: NovaChatMessage = {
+        id: userMsgId,
+        conversationId: convId,
+        sender: 'user',
+        text: trimmed,
+        timestamp: new Date().toISOString(),
+        ...(resolvedUserLevelId ? { contextLevelId: resolvedUserLevelId } : {}),
+      };
+
+      const priorHistory = messagesRef.current;
+      setMessages((prev) => dedupeAndSortMessages([...prev, userMsg]));
+
+      if (activeUid) {
+        const msgPath = `users/${activeUid}/mentorConversations/${convId}/messages/${userMsgId}`;
+        void setDoc(
+          doc(db, 'users', activeUid, 'mentorConversations', convId, 'messages', userMsgId),
+          serializeForFirestore(userMsg),
+          { merge: true }
+        ).catch((err) => {
+          logFirestoreError(err, OperationType.WRITE, msgPath);
+        });
+      }
+
+      if (priorHistory.filter((m) => m.sender === 'user').length === 0) {
+        const autoTitle = trimmed.length > 38 ? `${trimmed.slice(0, 36)}...` : trimmed;
+        void renameConversation(convId, autoTitle);
+      }
+
+      await requestNovaReply(convId, trimmed, priorHistory, context);
     },
     [
       activeConversation?.levelId,
@@ -604,28 +724,76 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       activeUid,
       createNewConversation,
       isGenerating,
-      learningMemory,
-      messages.length,
       renameConversation,
-      user.last,
-      user.role,
+      requestNovaReply,
     ]
   );
 
-  const retryLastMessage = useCallback(async () => {
-    const lastUserMsg = [...messages].reverse().find((m) => m.sender === 'user');
-    if (lastUserMsg) {
-      await sendMessage(lastUserMsg.text, { levelId: lastUserMsg.contextLevelId });
+  const regenerateLastResponse = useCallback(async () => {
+    if (isGenerating) return;
+    const currentMsgs = messagesRef.current;
+    const lastUserIdx = (() => {
+      for (let i = currentMsgs.length - 1; i >= 0; i--) {
+        if (currentMsgs[i].sender === 'user') return i;
+      }
+      return -1;
+    })();
+    if (lastUserIdx === -1) return;
+
+    const lastUserMsg = currentMsgs[lastUserIdx];
+    const convId = lastUserMsg.conversationId || activeConversationId;
+    const truncated = currentMsgs.slice(0, lastUserIdx + 1);
+    const removedNovaMsgs = currentMsgs.slice(lastUserIdx + 1);
+    setMessages(truncated);
+
+    if (activeUid) {
+      for (const oldMsg of removedNovaMsgs) {
+        void deleteDoc(
+          doc(db, 'users', activeUid, 'mentorConversations', convId, 'messages', oldMsg.id)
+        ).catch(() => {
+          // ignore cleanup failure
+        });
+      }
     }
-  }, [messages, sendMessage]);
+
+    await requestNovaReply(convId, lastUserMsg.text, truncated.slice(0, lastUserIdx), {
+      levelId: lastUserMsg.contextLevelId,
+    });
+  }, [activeConversationId, activeUid, isGenerating, requestNovaReply]);
+
+  const retryLastMessage = useCallback(async () => {
+    await regenerateLastResponse();
+  }, [regenerateLastResponse]);
 
   const toggleBookmarkMessage = useCallback(
     (messageId: string) => {
       setMessages((prev) =>
-        prev.map((m) => (m.id === messageId ? { ...m, isBookmarked: !m.isBookmarked } : m))
+        prev.map((m) => {
+          if (m.id !== messageId) return m;
+          const updated: NovaChatMessage = { ...m, isBookmarked: !m.isBookmarked };
+          if (activeUid && activeConversationId && m.model !== 'nova-welcome') {
+            const msgPath = `users/${activeUid}/mentorConversations/${activeConversationId}/messages/${m.id}`;
+            void setDoc(
+              doc(
+                db,
+                'users',
+                activeUid,
+                'mentorConversations',
+                activeConversationId,
+                'messages',
+                m.id
+              ),
+              serializeForFirestore({ isBookmarked: updated.isBookmarked }),
+              { merge: true }
+            ).catch((err) => {
+              logFirestoreError(err, OperationType.WRITE, msgPath);
+            });
+          }
+          return updated;
+        })
       );
     },
-    []
+    [activeConversationId, activeUid]
   );
 
   const updateLearningMemory = useCallback(
@@ -638,8 +806,13 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
           // ignore
         }
         if (activeUid) {
-          void setDoc(doc(db, 'users', activeUid, 'learningMemory', 'preferences'), next, {
-            merge: true,
+          const memPath = `users/${activeUid}/learningMemory/preferences`;
+          void setDoc(
+            doc(db, 'users', activeUid, 'learningMemory', 'preferences'),
+            serializeForFirestore(next),
+            { merge: true }
+          ).catch((err) => {
+            logFirestoreError(err, OperationType.WRITE, memPath);
           });
         }
         return next;
@@ -657,7 +830,14 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       // ignore
     }
     if (activeUid) {
-      void setDoc(doc(db, 'users', activeUid, 'learningMemory', 'preferences'), fresh);
+      const memPath = `users/${activeUid}/learningMemory/preferences`;
+      void setDoc(
+        doc(db, 'users', activeUid, 'learningMemory', 'preferences'),
+        serializeForFirestore(fresh),
+        { merge: true }
+      ).catch((err) => {
+        logFirestoreError(err, OperationType.WRITE, memPath);
+      });
     }
   }, [activeUid, user.role]);
 
@@ -678,6 +858,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       sendMessage,
       stopGeneration,
       retryLastMessage,
+      regenerateLastResponse,
       toggleBookmarkMessage,
       updateLearningMemory,
       clearLearningMemory,
@@ -699,6 +880,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
       sendMessage,
       stopGeneration,
       retryLastMessage,
+      regenerateLastResponse,
       toggleBookmarkMessage,
       updateLearningMemory,
       clearLearningMemory,

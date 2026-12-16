@@ -226,13 +226,21 @@ function normalizeOutput(val: string): string {
     .trim()
     .replace(/\r\n/g, '\n')
     .replace(/,\s+/g, ',')
+    .replace(/:\s+/g, ':')
     .replace(/\s+/g, ' ');
+}
+
+function normalizeCollectionQuotes(val: string): string {
+  return val.replace(/'([^']*)'/g, '"$1"');
 }
 
 function outputsMatch(actual: string, expected: string): boolean {
   const normActual = normalizeOutput(actual);
   const normExpected = normalizeOutput(expected);
   if (normActual === normExpected) return true;
+  if (normalizeCollectionQuotes(normActual) === normalizeCollectionQuotes(normExpected)) {
+    return true;
+  }
   // Also tolerate stripped outer quotes for Python repr strings vs printed strings
   const stripQuotes = (s: string) => s.replace(/^['"]|['"]$/g, '');
   return stripQuotes(normActual) === stripQuotes(normExpected);
@@ -757,8 +765,15 @@ export async function executeWorkspaceCode(params: {
       /^(\(lambda|[a-zA-Z_$][a-zA-Z0-9_$.]*\s*\()/.test(test.input.trim());
 
     if (info.runtimeKind === 'python') {
+      const starter = (level.starter ?? '').trim();
+      const needsStarterHelpers =
+        starter.length > 0 &&
+        /def\s+chain\b/.test(starter) &&
+        (!/def\s+chain\b/.test(code) || !/def\s+values\b/.test(code));
+      const preparedCode = needsStarterHelpers ? `${starter}\n\n${code}` : code;
+
       const res = await runPythonInWorker(
-        code,
+        preparedCode,
         isExprCall ? '' : test.input,
         isExprCall ? test.input : undefined,
         5000

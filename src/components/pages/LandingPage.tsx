@@ -73,9 +73,9 @@ export function LandingPage({ user }: LandingPageProps) {
     : 'Start Your Journey';
   const primaryDestination = hasSavedProgress ? nextAction.to : '/character';
 
-  const wordmarkDelay = isReturning ? 0.1 : 0.65;
-  const taglineDelay = isReturning ? 0.18 : 0.88;
-  const ctaDelay = isReturning ? 0.26 : 1.08;
+  const wordmarkDelay = isReturning ? 0.04 : 0.12;
+  const taglineDelay = isReturning ? 0.08 : 0.22;
+  const ctaDelay = isReturning ? 0.12 : 0.32;
 
   return (
     <div ref={pageRef} className="relative min-h-screen overflow-x-clip">

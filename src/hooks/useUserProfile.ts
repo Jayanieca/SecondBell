@@ -31,13 +31,34 @@ import {
   setDoc,
   onAuthStateChanged,
   signOut,
+  OperationType,
+  logFirestoreError,
+  testFirestoreConnection,
+  type User,
 } from '../utils/firebase';
+import {
+  compactDefinedArray,
+  preservePositionalArray,
+  serializeForFirestore,
+} from '../utils/firestoreSerialize';
 
 const STORAGE_KEY = 'secondbell.platform.v2';
 const LEGACY_KEY = 'secondbell.design.v1';
 const getUserKey = (uid: string) => `secondbell.user.${uid}`;
 
 export type CloudSyncStatus = 'synced' | 'saving' | 'offline' | 'guest';
+
+export interface AuthSyncOptions {
+  mode?: 'login' | 'register';
+  importGuestData?: boolean;
+  displayName?: string;
+}
+
+export interface AuthSyncOutcome {
+  profile: UserProfile;
+  synced: boolean;
+  error?: string;
+}
 
 export const CHARACTER_ARCHETYPES = [
   {
@@ -511,23 +532,7 @@ function computeWardrobeUnlocks(profile: UserProfile): string[] {
   return [...unlocked];
 }
 
-export function cleanForFirestore(obj: any): any {
-  if (obj === undefined) return undefined;
-  if (obj === null || typeof obj !== 'object') return obj;
-  if (Array.isArray(obj)) {
-    return obj.map(cleanForFirestore).filter((v) => v !== undefined);
-  }
-  const cleaned: Record<string, any> = {};
-  for (const [key, val] of Object.entries(obj)) {
-    if (val !== undefined) {
-      const cleanedVal = cleanForFirestore(val);
-      if (cleanedVal !== undefined) {
-        cleaned[key] = cleanedVal;
-      }
-    }
-  }
-  return cleaned;
-}
+export const cleanForFirestore = serializeForFirestore;
 
 export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): UserProfile {
   if (!raw || typeof raw !== 'object') {
@@ -539,12 +544,18 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
   const headphones =
     typeof raw.headphones === 'number' ? raw.headphones : legacyGear === 2 ? 1 : 0;
 
+  const cleanUid = typeof raw.uid === 'string' && raw.uid.trim() ? raw.uid.trim() : undefined;
+  const cleanEmail = typeof raw.email === 'string' && raw.email.trim() ? raw.email.trim() : undefined;
+  const cleanUpdatedAt =
+    typeof raw.updatedAt === 'string' && raw.updatedAt.trim() ? raw.updatedAt.trim() : undefined;
+
+  const rawChoice = raw.onboardingState?.novaWelcomeChoice;
+  const validWelcomeChoice =
+    rawChoice === 'assessment' || rawChoice === 'explore' ? rawChoice : undefined;
+
   const merged: UserProfile = {
     ...DEFAULT_PROFILE,
     ...raw,
-    uid: typeof raw.uid === 'string' && raw.uid.trim() ? raw.uid.trim() : undefined,
-    email: typeof raw.email === 'string' && raw.email.trim() ? raw.email.trim() : undefined,
-    updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt.trim() ? raw.updatedAt.trim() : undefined,
     playerId:
       typeof raw.playerId === 'string' && raw.playerId.trim()
         ? raw.playerId.trim()
@@ -572,9 +583,9 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
       ...(raw.studentBackground && typeof raw.studentBackground === 'object'
         ? raw.studentBackground
         : {}),
-      familiarLanguages: Array.isArray(raw.studentBackground?.familiarLanguages)
-        ? [...raw.studentBackground.familiarLanguages]
-        : [],
+      familiarLanguages: compactDefinedArray(raw.studentBackground?.familiarLanguages).filter(
+        (v): v is string => typeof v === 'string'
+      ),
     },
     roadmapConfig: {
       ...DEFAULT_ROADMAP_CONFIG,
@@ -596,23 +607,57 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
     scores: raw.scores && typeof raw.scores === 'object' ? { ...raw.scores } : {},
     quizAttempts:
       raw.quizAttempts && typeof raw.quizAttempts === 'object'
-        ? { ...raw.quizAttempts }
+        ? Object.fromEntries(
+            Object.entries(raw.quizAttempts).map(([k, list]) => [
+              k,
+              compactDefinedArray(Array.isArray(list) ? list : []),
+            ])
+          )
         : {},
     practiceDone:
-      raw.practiceDone && typeof raw.practiceDone === 'object' ? { ...raw.practiceDone } : {},
+      raw.practiceDone && typeof raw.practiceDone === 'object'
+        ? Object.fromEntries(
+            Object.entries(raw.practiceDone).map(([k, list]) => [
+              k,
+              compactDefinedArray(Array.isArray(list) ? list : []).filter(
+                (idx): idx is number => typeof idx === 'number' && Number.isFinite(idx)
+              ),
+            ])
+          )
+        : {},
     bossCleared:
       raw.bossCleared && typeof raw.bossCleared === 'object' ? { ...raw.bossCleared } : {},
-    xpLedger: Array.isArray(raw.xpLedger) ? [...raw.xpLedger] : [],
+    xpLedger: compactDefinedArray(Array.isArray(raw.xpLedger) ? raw.xpLedger : []),
     arenaSubmissions:
       raw.arenaSubmissions && typeof raw.arenaSubmissions === 'object'
-        ? { ...raw.arenaSubmissions }
+        ? Object.fromEntries(
+            Object.entries(raw.arenaSubmissions).map(([k, sub]) => [
+              k,
+              sub && typeof sub === 'object'
+                ? {
+                    ...sub,
+                    ...(Array.isArray(sub.checklist)
+                      ? {
+                          checklist: preservePositionalArray(sub.checklist, false).map((v) =>
+                            Boolean(v)
+                          ),
+                        }
+                      : {}),
+                  }
+                : sub,
+            ])
+          )
         : {},
-    visitedLessons: Array.isArray(raw.visitedLessons) ? [...raw.visitedLessons] : [],
+    visitedLessons: compactDefinedArray(raw.visitedLessons).filter(
+      (v): v is string => typeof v === 'string'
+    ),
     readingProgress:
       raw.readingProgress && typeof raw.readingProgress === 'object'
         ? { ...raw.readingProgress }
         : {},
-    bookmarks: Array.isArray(raw.bookmarks) ? [...raw.bookmarks] : [],
+    bookmarks: compactDefinedArray(raw.bookmarks).filter(
+      (v): v is string => typeof v === 'string'
+    ),
     onboardingState:
       raw.onboardingState && typeof raw.onboardingState === 'object'
         ? {
@@ -622,11 +667,7 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
                 ? Math.max(1, Math.min(5, raw.onboardingState.currentStep))
                 : 1,
             novaWelcomeSeen: Boolean(raw.onboardingState.novaWelcomeSeen),
-            novaWelcomeChoice:
-              raw.onboardingState.novaWelcomeChoice === 'assessment' ||
-              raw.onboardingState.novaWelcomeChoice === 'explore'
-                ? raw.onboardingState.novaWelcomeChoice
-                : undefined,
+            ...(validWelcomeChoice ? { novaWelcomeChoice: validWelcomeChoice } : {}),
             updatedAt:
               typeof raw.onboardingState.updatedAt === 'string'
                 ? raw.onboardingState.updatedAt
@@ -636,7 +677,25 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
     quizDrafts:
       raw.quizDrafts && typeof raw.quizDrafts === 'object' ? { ...raw.quizDrafts } : {},
     arenaDrafts:
-      raw.arenaDrafts && typeof raw.arenaDrafts === 'object' ? { ...raw.arenaDrafts } : {},
+      raw.arenaDrafts && typeof raw.arenaDrafts === 'object'
+        ? Object.fromEntries(
+            Object.entries(raw.arenaDrafts).map(([k, draft]) => [
+              k,
+              draft && typeof draft === 'object'
+                ? {
+                    ...draft,
+                    ...(Array.isArray(draft.checklist)
+                      ? {
+                          checklist: preservePositionalArray(draft.checklist, false).map((v) =>
+                            Boolean(v)
+                          ),
+                        }
+                      : {}),
+                  }
+                : draft,
+            ])
+          )
+        : {},
     learningSectionProgress:
       raw.learningSectionProgress && typeof raw.learningSectionProgress === 'object'
         ? { ...raw.learningSectionProgress }
@@ -657,35 +716,63 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
       raw.diagnostics && typeof raw.diagnostics === 'object' ? { ...raw.diagnostics } : {},
     diagnosticDraft:
       raw.diagnosticDraft && typeof raw.diagnosticDraft === 'object'
-        ? raw.diagnosticDraft
+        ? {
+            ...raw.diagnosticDraft,
+            questionIds: compactDefinedArray(raw.diagnosticDraft.questionIds),
+            practicalIds: compactDefinedArray(raw.diagnosticDraft.practicalIds),
+            skippedIds: compactDefinedArray(raw.diagnosticDraft.skippedIds),
+            flaggedIds: compactDefinedArray(raw.diagnosticDraft.flaggedIds),
+          }
         : null,
     diagnosticHistory: Array.isArray(raw.diagnosticHistory)
-      ? [...raw.diagnosticHistory]
+      ? compactDefinedArray(raw.diagnosticHistory).map((attempt) => ({
+          ...attempt,
+          responses: serializeForFirestore(attempt.responses ?? [], {
+            arrayUndefinedPolicy: 'null',
+          }),
+          practicalResults: serializeForFirestore(attempt.practicalResults ?? [], {
+            arrayUndefinedPolicy: 'null',
+          }),
+        }))
       : [],
-    diagnosticAnsweredQuestionIds: Array.isArray(raw.diagnosticAnsweredQuestionIds)
-      ? [...raw.diagnosticAnsweredQuestionIds]
-      : [],
+    diagnosticAnsweredQuestionIds: compactDefinedArray(raw.diagnosticAnsweredQuestionIds).filter(
+      (v): v is string => typeof v === 'string'
+    ),
     projectDrafts:
       raw.projectDrafts && typeof raw.projectDrafts === 'object'
         ? { ...raw.projectDrafts }
         : {},
     projectWorkspaces:
       raw.projectWorkspaces && typeof raw.projectWorkspaces === 'object'
-        ? { ...raw.projectWorkspaces }
+        ? Object.fromEntries(
+            Object.entries(raw.projectWorkspaces).map(([k, ws]) => [
+              k,
+              ws && typeof ws === 'object'
+                ? {
+                    ...ws,
+                    completedMilestones: compactDefinedArray(ws.completedMilestones),
+                    screenshots: compactDefinedArray(ws.screenshots),
+                    ...(Array.isArray(ws.supportingLinks)
+                      ? { supportingLinks: compactDefinedArray(ws.supportingLinks) }
+                      : {}),
+                  }
+                : ws,
+            ])
+          )
         : {},
-    projectSavedIdeas: Array.isArray(raw.projectSavedIdeas)
-      ? [...raw.projectSavedIdeas]
-      : [],
+    projectSavedIdeas: compactDefinedArray(raw.projectSavedIdeas).filter(
+      (v): v is string => typeof v === 'string'
+    ),
     projectShowcasePublic: Boolean(raw.projectShowcasePublic),
-    wardrobeFavourites: Array.isArray(raw.wardrobeFavourites)
-      ? [...raw.wardrobeFavourites]
-      : [],
-    dismissedNovaTips: Array.isArray(raw.dismissedNovaTips)
-      ? [...raw.dismissedNovaTips]
-      : [],
-    seenCelebrations: Array.isArray(raw.seenCelebrations)
-      ? [...raw.seenCelebrations]
-      : [],
+    wardrobeFavourites: compactDefinedArray(raw.wardrobeFavourites).filter(
+      (v): v is string => typeof v === 'string'
+    ),
+    dismissedNovaTips: compactDefinedArray(raw.dismissedNovaTips).filter(
+      (v): v is string => typeof v === 'string'
+    ),
+    seenCelebrations: compactDefinedArray(raw.seenCelebrations).filter(
+      (v): v is string => typeof v === 'string'
+    ),
     lastActiveAt: typeof raw.lastActiveAt === 'string' ? raw.lastActiveAt : '',
     preferences: {
       ...DEFAULT_PREFERENCES,
@@ -717,13 +804,29 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
           : typeof raw.last === 'string' && Object.hasOwn(levelsById, raw.last)
           ? raw.last
           : DEFAULT_PROFILE.last,
-      cameraX: typeof raw.mapState?.cameraX === 'number' ? raw.mapState.cameraX : undefined,
-      cameraY: typeof raw.mapState?.cameraY === 'number' ? raw.mapState.cameraY : undefined,
-      cameraZoom: typeof raw.mapState?.cameraZoom === 'number' ? raw.mapState.cameraZoom : undefined,
+      ...(typeof raw.mapState?.cameraX === 'number' ? { cameraX: raw.mapState.cameraX } : {}),
+      ...(typeof raw.mapState?.cameraY === 'number' ? { cameraY: raw.mapState.cameraY } : {}),
+      ...(typeof raw.mapState?.cameraZoom === 'number' ? { cameraZoom: raw.mapState.cameraZoom } : {}),
       preferredView: raw.mapState?.preferredView === 'list' ? 'list' : 'map',
       novaCompanionMinimised: Boolean(raw.mapState?.novaCompanionMinimised),
     },
   };
+
+  if (cleanUid) {
+    merged.uid = cleanUid;
+  } else {
+    delete merged.uid;
+  }
+  if (cleanEmail) {
+    merged.email = cleanEmail;
+  } else {
+    delete merged.email;
+  }
+  if (cleanUpdatedAt) {
+    merged.updatedAt = cleanUpdatedAt;
+  } else {
+    delete merged.updatedAt;
+  }
 
   merged.xpLedger = reconcileXpLedger(merged);
   merged.wardrobeUnlocked = computeWardrobeUnlocks(merged);
@@ -733,7 +836,7 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
   ) {
     merged.equippedWardrobeId = null;
   }
-  return merged;
+  return serializeForFirestore(merged);
 }
 
 function readInitialProfile(): { profile: UserProfile; memoryOnly: boolean } {
@@ -763,10 +866,19 @@ export function useUserProfile() {
   const [memoryOnly, setMemoryOnly] = useState<boolean>(initial.memoryOnly);
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('guest');
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const cloudDebounceRef = useRef<number | null>(null);
   const userRef = useRef<UserProfile>(user);
   userRef.current = user;
+  const pendingAuthOptionsRef = useRef<AuthSyncOptions | null>(null);
+  const syncInFlightRef = useRef<Map<string, Promise<AuthSyncOutcome>>>(new Map());
+  const remoteHydratedUidRef = useRef<string | null>(null);
+  const pendingCloudWriteRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    void testFirestoreConnection();
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle(
@@ -775,17 +887,31 @@ export function useUserProfile() {
     );
   }, [user.preferences.reducedMotion]);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
+  const prepareAuthSync = useCallback((options: AuthSyncOptions) => {
+    pendingAuthOptionsRef.current = options;
+  }, []);
+
+  const syncAuthenticatedUser = useCallback(
+    async (firebaseUser: User, explicitOptions?: AuthSyncOptions): Promise<AuthSyncOutcome> => {
+      const uid = firebaseUser.uid;
+      const existingInFlight = syncInFlightRef.current.get(uid);
+      if (existingInFlight) {
+        return existingInFlight;
+      }
+
+      const options = explicitOptions ?? pendingAuthOptionsRef.current ?? undefined;
+      pendingAuthOptionsRef.current = null;
+
+      const syncTask = (async (): Promise<AuthSyncOutcome> => {
         setCloudSyncStatus('saving');
-        const accountKey = getUserKey(firebaseUser.uid);
+        setCloudSyncError(null);
+        const accountKey = getUserKey(uid);
         let cachedProfile: UserProfile | null = null;
         try {
           const raw = window.localStorage.getItem(accountKey);
           if (raw) {
             cachedProfile = sanitizeProfile(JSON.parse(raw));
-            cachedProfile.uid = firebaseUser.uid;
+            cachedProfile.uid = uid;
             cachedProfile.email = firebaseUser.email || cachedProfile.email || '';
             setUser(cachedProfile);
           }
@@ -793,14 +919,17 @@ export function useUserProfile() {
           // ignore cache read error
         }
 
+        const docPath = `users/${uid}`;
+        const docRef = doc(db, 'users', uid);
+
         try {
-          const docRef = doc(db, 'users', firebaseUser.uid);
           const snap = await getDoc(docRef);
+          remoteHydratedUidRef.current = uid;
 
           if (snap.exists()) {
             const data = snap.data() as Partial<UserProfile>;
             const synced = sanitizeProfile(data);
-            synced.uid = firebaseUser.uid;
+            synced.uid = uid;
             synced.email = firebaseUser.email || synced.email || '';
             setUser(synced);
             try {
@@ -808,36 +937,117 @@ export function useUserProfile() {
             } catch {
               // ignore
             }
+            pendingCloudWriteRef.current = false;
             setCloudSyncStatus('synced');
-            setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-          } else {
-            const current = cachedProfile || userRef.current;
-            const profileToCreate: UserProfile = {
-              ...current,
-              uid: firebaseUser.uid,
-              email: firebaseUser.email || '',
-              name: firebaseUser.displayName || current.name || 'Explorer',
-              created: true,
-              updatedAt: new Date().toISOString(),
-            };
-            setUser(profileToCreate);
-            try {
-              window.localStorage.setItem(accountKey, JSON.stringify(profileToCreate));
-            } catch {
-              // ignore
-            }
-            await setDoc(docRef, cleanForFirestore(profileToCreate));
-            setCloudSyncStatus('synced');
-            setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+            setCloudSyncError(null);
+            setLastSyncedAt(
+              new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            );
+            return { profile: synced, synced: true };
           }
+
+          const currentGuest = !userRef.current.uid ? userRef.current : null;
+          const shouldImportGuest = options?.importGuestData !== false;
+          const guestHasProgress = Boolean(
+            currentGuest &&
+              (currentGuest.created ||
+                currentGuest.onboardingState?.started ||
+                Object.keys(currentGuest.scores).length > 0 ||
+                currentGuest.xpLedger.length > 0 ||
+                (currentGuest.diagnosticHistory?.length ?? 0) > 0 ||
+                currentGuest.role !== (roles[0] ?? 'Web developer'))
+          );
+
+          const baseProfile: UserProfile =
+            cachedProfile ??
+            (shouldImportGuest && guestHasProgress && currentGuest
+              ? currentGuest
+              : {
+                  ...DEFAULT_PROFILE,
+                  playerId: createPlayerId(),
+                  preferences: { ...(currentGuest?.preferences ?? DEFAULT_PREFERENCES) },
+                });
+
+          const resolvedName =
+            options?.displayName?.trim() ||
+            firebaseUser.displayName ||
+            (baseProfile.name && baseProfile.name !== 'Explorer' ? baseProfile.name : 'Explorer');
+
+          const profileToCreate = sanitizeProfile({
+            ...baseProfile,
+            uid,
+            email: firebaseUser.email || baseProfile.email || '',
+            name: resolvedName,
+            created: Boolean(baseProfile.created),
+            updatedAt: new Date().toISOString(),
+          });
+
+          setUser(profileToCreate);
+          try {
+            window.localStorage.setItem(accountKey, JSON.stringify(profileToCreate));
+          } catch {
+            // ignore
+          }
+
+          await setDoc(docRef, serializeForFirestore(profileToCreate), { merge: true });
+          pendingCloudWriteRef.current = false;
+          setCloudSyncStatus('synced');
+          setCloudSyncError(null);
+          setLastSyncedAt(
+            new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          );
+          return { profile: profileToCreate, synced: true };
         } catch (err) {
-          console.warn('Firestore user fetch failed, running in cached/offline mode:', err);
+          logFirestoreError(err, OperationType.WRITE, docPath);
+          const errorMessage =
+            err instanceof Error
+              ? err.message
+              : 'Unable to synchronise your profile with Cloud Firestore.';
+
+          const currentGuest = !userRef.current.uid ? userRef.current : null;
+          const fallbackBase = cachedProfile ?? currentGuest ?? userRef.current;
+          const fallbackProfile = sanitizeProfile({
+            ...fallbackBase,
+            uid,
+            email: firebaseUser.email || fallbackBase.email || '',
+            name:
+              options?.displayName?.trim() ||
+              firebaseUser.displayName ||
+              fallbackBase.name ||
+              'Explorer',
+          });
+
+          setUser(fallbackProfile);
+          try {
+            window.localStorage.setItem(accountKey, JSON.stringify(fallbackProfile));
+          } catch {
+            // ignore
+          }
+          pendingCloudWriteRef.current = true;
           setCloudSyncStatus('offline');
+          setCloudSyncError(errorMessage);
+          return { profile: fallbackProfile, synced: false, error: errorMessage };
         } finally {
+          syncInFlightRef.current.delete(uid);
           setAuthReady(true);
         }
+      })();
+
+      syncInFlightRef.current.set(uid, syncTask);
+      return syncTask;
+    },
+    []
+  );
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        void syncAuthenticatedUser(firebaseUser);
       } else {
+        remoteHydratedUidRef.current = null;
+        pendingCloudWriteRef.current = false;
         setCloudSyncStatus('guest');
+        setCloudSyncError(null);
         if (userRef.current.uid) {
           const guest = readInitialProfile();
           setUser(guest.profile);
@@ -847,7 +1057,7 @@ export function useUserProfile() {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [syncAuthenticatedUser]);
 
   useEffect(() => {
     return () => {
@@ -863,23 +1073,77 @@ export function useUserProfile() {
       window.clearTimeout(cloudDebounceRef.current);
     }
 
+    pendingCloudWriteRef.current = true;
     setCloudSyncStatus('saving');
     cloudDebounceRef.current = window.setTimeout(async () => {
+      const uid = profile.uid!;
+      const docPath = `users/${uid}`;
       try {
-        const docRef = doc(db, 'users', profile.uid!);
-        const payload = {
+        const docRef = doc(db, 'users', uid);
+        const payload = serializeForFirestore({
           ...profile,
           updatedAt: new Date().toISOString(),
-        };
+        });
         await setDoc(docRef, payload, { merge: true });
+        pendingCloudWriteRef.current = false;
         setCloudSyncStatus('synced');
+        setCloudSyncError(null);
         setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       } catch (err) {
-        console.warn('Debounced cloud save error:', err);
+        logFirestoreError(err, OperationType.WRITE, docPath);
+        pendingCloudWriteRef.current = true;
         setCloudSyncStatus('offline');
+        setCloudSyncError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to save progress to Cloud Firestore.'
+        );
       }
     }, 1200);
   }, []);
+
+  const retryCloudSync = useCallback(async (): Promise<boolean> => {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) return false;
+
+    if (cloudDebounceRef.current) {
+      window.clearTimeout(cloudDebounceRef.current);
+      cloudDebounceRef.current = null;
+    }
+
+    if (remoteHydratedUidRef.current !== firebaseUser.uid) {
+      const outcome = await syncAuthenticatedUser(firebaseUser);
+      return outcome.synced;
+    }
+
+    setCloudSyncStatus('saving');
+    setCloudSyncError(null);
+    const docPath = `users/${firebaseUser.uid}`;
+    try {
+      const docRef = doc(db, 'users', firebaseUser.uid);
+      const payload = serializeForFirestore({
+        ...userRef.current,
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || userRef.current.email || '',
+        updatedAt: new Date().toISOString(),
+      });
+      await setDoc(docRef, payload, { merge: true });
+      pendingCloudWriteRef.current = false;
+      setCloudSyncStatus('synced');
+      setCloudSyncError(null);
+      setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      return true;
+    } catch (err) {
+      logFirestoreError(err, OperationType.WRITE, docPath);
+      setCloudSyncStatus('offline');
+      setCloudSyncError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to sync your profile with Cloud Firestore.'
+      );
+      return false;
+    }
+  }, [syncAuthenticatedUser]);
 
   const persist = useCallback(
     (next: UserProfile) => {
@@ -900,6 +1164,12 @@ export function useUserProfile() {
 
   const logout = useCallback(async () => {
     try {
+      if (cloudDebounceRef.current) {
+        window.clearTimeout(cloudDebounceRef.current);
+        cloudDebounceRef.current = null;
+      }
+      remoteHydratedUidRef.current = null;
+      pendingCloudWriteRef.current = false;
       await Promise.allSettled([
         signOut(auth),
         fetch('/api/auth/logout', { method: 'POST' }),
@@ -907,6 +1177,7 @@ export function useUserProfile() {
       const guest = readInitialProfile();
       setUser(guest.profile);
       setCloudSyncStatus('guest');
+      setCloudSyncError(null);
     } catch (err) {
       console.warn('Sign out error:', err);
     }
@@ -1321,18 +1592,33 @@ export function useUserProfile() {
 
   const updateOnboardingState = useCallback(
     (patch: Partial<OnboardingState>) => {
-      updateUser((prev) => ({
-        ...prev,
-        lastActiveAt: new Date().toISOString(),
-        onboardingState: {
+      updateUser((prev) => {
+        const resolvedChoice =
+          patch.novaWelcomeChoice !== undefined
+            ? patch.novaWelcomeChoice
+            : prev.onboardingState?.novaWelcomeChoice;
+        const validChoice =
+          resolvedChoice === 'assessment' || resolvedChoice === 'explore'
+            ? resolvedChoice
+            : undefined;
+        const nextOnboarding: OnboardingState = {
           started: prev.onboardingState?.started ?? false,
           currentStep: prev.onboardingState?.currentStep ?? 1,
           novaWelcomeSeen: prev.onboardingState?.novaWelcomeSeen ?? false,
-          novaWelcomeChoice: prev.onboardingState?.novaWelcomeChoice,
           ...patch,
           updatedAt: new Date().toISOString(),
-        },
-      }));
+        };
+        if (validChoice) {
+          nextOnboarding.novaWelcomeChoice = validChoice;
+        } else {
+          delete nextOnboarding.novaWelcomeChoice;
+        }
+        return {
+          ...prev,
+          lastActiveAt: new Date().toISOString(),
+          onboardingState: nextOnboarding,
+        };
+      });
     },
     [updateUser]
   );
@@ -1396,8 +1682,8 @@ export function useUserProfile() {
               key,
               code,
               language,
-              notes: existing?.notes,
-              checklist: existing?.checklist,
+              ...(existing?.notes !== undefined ? { notes: existing.notes } : {}),
+              ...(existing?.checklist !== undefined ? { checklist: existing.checklist } : {}),
               failureCount: nextCount,
               lastError: errorMessage,
               updatedAt: new Date().toISOString(),
@@ -1510,7 +1796,11 @@ export function useUserProfile() {
       setInterfaceModeOverride,
       authReady,
       cloudSyncStatus,
+      cloudSyncError,
       lastSyncedAt,
+      prepareAuthSync,
+      syncAuthenticatedUser,
+      retryCloudSync,
       logout,
     }),
     [
@@ -1555,7 +1845,11 @@ export function useUserProfile() {
       setInterfaceModeOverride,
       authReady,
       cloudSyncStatus,
+      cloudSyncError,
       lastSyncedAt,
+      prepareAuthSync,
+      syncAuthenticatedUser,
+      retryCloudSync,
       logout,
     ]
   );

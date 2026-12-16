@@ -1,11 +1,18 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowDown,
   ExternalLink,
   Maximize2,
   Minimize2,
   Plus,
-  RotateCcw,
   Send,
   Square,
   X,
@@ -14,7 +21,7 @@ import { levelsById } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import { useNova } from '../../context/NovaConversationContext';
 import { NovaAvatar } from '../artwork/NovaAvatar';
-import { FormattedMessage } from './FormattedMessage';
+import { NovaMessageRenderer } from './NovaMessageRenderer';
 import { Button } from '../ui/Button';
 
 interface NovaFloatingWidgetProps {
@@ -25,27 +32,25 @@ interface NovaFloatingWidgetProps {
 const QUICK_PROMPTS_BY_ROUTE: Record<string, string[]> = {
   learning: [
     'Explain this concept simply',
-    'Give me a beginner analogy',
-    'Walk through the example',
+    'Explain that using an analogy',
+    'Give me an example',
     'What should I learn next?',
   ],
   coding: [
-    'Give me a hint without spoiling',
-    'Explain this error message',
-    'Review my approach',
-    'What edge cases are missing?',
+    'Give me a hint',
+    'Explain this error',
+    'What edge cases should I check?',
+    'Show me a small example',
   ],
   roadmap: [
-    'Why is this level locked?',
-    'How can I improve this skill?',
-    'Help me plan this week',
-    'Career readiness advice',
+    'What should I learn next?',
+    'How does this fit my career path?',
+    'Give me a revision topic',
   ],
   default: [
-    'How do I earn XP in Second Bell?',
-    'Explain my skill assessment gaps',
-    'What is my next recommended quest?',
-    'Recommend a capstone project',
+    'Who are you?',
+    'What should I learn next?',
+    'Give me a practice question',
   ],
 };
 
@@ -55,24 +60,26 @@ export function NovaFloatingWidget({
 }: NovaFloatingWidgetProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [inputVal, setInputVal] = useState('');
+  const [isNearBottom, setIsNearBottom] = useState(true);
 
   const {
     messages,
     sendMessage,
     isGenerating,
     stopGeneration,
+    regenerateLastResponse,
     toggleBookmarkMessage,
     connectionStatus,
     createNewConversation,
     ensureNovaReady,
   } = useNova();
 
-  // Resolve current context level if viewing a quest or arena
   const pathMatch = location.pathname.match(/^\/(quest|arena|boss)\/([A-Z]\d+)$/);
   const activeLevelId = pathMatch ? pathMatch[2] : user.last || 'P1';
   const activeLevel = levelsById[activeLevelId];
@@ -90,23 +97,85 @@ export function NovaFloatingWidget({
 
   const quickPrompts = QUICK_PROMPTS_BY_ROUTE[currentMode] ?? QUICK_PROMPTS_BY_ROUTE.default;
 
+  const lastNovaMsgId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].sender === 'nova' && messages[i].model !== 'nova-welcome') {
+        return messages[i].id;
+      }
+    }
+    return null;
+  }, [messages]);
+
+  const scrollToLatest = (behavior: ScrollBehavior = 'smooth') => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    setIsNearBottom(true);
+  };
+
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setIsNearBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80);
+  };
+
   useEffect(() => {
     if (isOpen) {
       ensureNovaReady();
-      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen, isGenerating, ensureNovaReady]);
+  }, [isOpen, ensureNovaReady]);
+
+  useEffect(() => {
+    if (isOpen && isNearBottom) {
+      scrollToLatest('smooth');
+    }
+  }, [messages.length, isOpen, isGenerating, isNearBottom]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
+  }, [inputVal]);
+
+  const submitMessage = () => {
+    const trimmed = inputVal.trim();
+    if (!trimmed || isGenerating) return;
+    setInputVal('');
+    setIsNearBottom(true);
+    void sendMessage(trimmed, { levelId: activeLevel?.id, mode: currentMode });
+  };
 
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!inputVal.trim() || isGenerating) return;
-    const textToSend = inputVal;
-    setInputVal('');
-    void sendMessage(textToSend, { levelId: activeLevel?.id, mode: currentMode });
+    submitMessage();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitMessage();
+    }
   };
 
   const handleQuickPrompt = (qp: string) => {
+    if (isGenerating) return;
+    setIsNearBottom(true);
     void sendMessage(qp, { levelId: activeLevel?.id, mode: currentMode });
+  };
+
+  const handleOpenInArena = (code: string, language: string) => {
+    const targetLevelId = activeLevel?.id || 'P1';
+    setIsOpen(false);
+    navigate(`/arena/${targetLevelId}`, {
+      state: {
+        novaCodeTransfer: {
+          code,
+          language,
+          fromLevelId: targetLevelId,
+        },
+      },
+    });
   };
 
   return (
@@ -123,12 +192,12 @@ export function NovaFloatingWidget({
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open NOVA AI Mentor"
-          className="group relative flex min-h-[48px] items-center gap-2.5 rounded-full border border-[#64F4C3]/40 bg-[#10182B]/95 px-3 py-2 shadow-[0_0_28px_rgba(100,244,195,0.25)] backdrop-blur-md transition-all hover:scale-105 hover:border-[#22D3EE] hover:bg-[#17223B] sm:gap-3 sm:px-4 sm:py-2.5"
+          className="group relative flex min-h-[48px] items-center gap-2.5 rounded-full border border-[#64F4C3]/40 bg-[#10182B]/95 px-3 py-2 shadow-[0_0_28px_rgba(100,244,195,0.2)] backdrop-blur-md transition-all hover:scale-105 hover:border-[#22D3EE] hover:bg-[#17223B] sm:gap-3 sm:px-4 sm:py-2.5"
         >
           <NovaAvatar size="md" />
           <div className="hidden text-left sm:block">
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#64F4C3]">
-              AI Mentor
+              Study Companion
             </div>
             <div className="text-sm font-bold text-[#F8FAFC]">Ask NOVA</div>
           </div>
@@ -144,10 +213,10 @@ export function NovaFloatingWidget({
           role="dialog"
           aria-modal="true"
           aria-label="NOVA AI Mentor conversation"
-          className={`fixed z-50 flex flex-col border border-[#22D3EE]/35 bg-[#10182B] shadow-2xl transition-all ${
+          className={`fixed z-50 flex flex-col border border-[#22D3EE]/30 bg-[#0A101F] shadow-2xl transition-all ${
             isFullscreen
               ? 'inset-0 h-[100dvh] rounded-none sm:inset-8 sm:h-auto sm:rounded-[22px]'
-              : 'inset-0 h-[100dvh] rounded-none sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[600px] sm:max-h-[82dvh] sm:w-[430px] sm:rounded-[20px]'
+              : 'inset-0 h-[100dvh] rounded-none sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[600px] sm:max-h-[82dvh] sm:w-[440px] sm:rounded-[20px]'
           }`}
         >
           {/* Header */}
@@ -158,19 +227,19 @@ export function NovaFloatingWidget({
                 <div className="flex items-center gap-1.5 font-[family-name:var(--font-display)] text-sm font-bold text-[#F8FAFC]">
                   <span>NOVA</span>
                   <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                       connectionStatus === 'live'
                         ? 'bg-[#64F4C3]/15 text-[#64F4C3]'
-                        : connectionStatus === 'fallback'
-                        ? 'bg-[#22D3EE]/15 text-[#22D3EE]'
-                        : 'bg-[#FBBF24]/15 text-[#FBBF24]'
+                        : connectionStatus === 'quota_exhausted'
+                        ? 'bg-[#FBBF24]/15 text-[#FBBF24]'
+                        : 'bg-[#22D3EE]/15 text-[#22D3EE]'
                     }`}
                   >
                     {connectionStatus === 'live'
-                      ? 'Live'
-                      : connectionStatus === 'fallback'
-                      ? 'Advisor'
-                      : 'Offline'}
+                      ? 'Live AI'
+                      : connectionStatus === 'quota_exhausted'
+                      ? 'Quota Limit'
+                      : 'Offline Assistant'}
                   </span>
                 </div>
                 <div className="truncate font-mono text-[10px] text-[#A8B3CF]">
@@ -193,10 +262,10 @@ export function NovaFloatingWidget({
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  navigate('/mentor');
+                  navigate(activeLevel ? `/mentor?level=${activeLevel.id}` : '/mentor');
                 }}
-                title="Open full AI Mentor workshop"
-                aria-label="Open full AI Mentor workshop"
+                title="Open full NOVA Mentor view"
+                aria-label="Open full NOVA Mentor view"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#22D3EE] sm:h-8 sm:w-8"
               >
                 <ExternalLink className="h-4 w-4" />
@@ -223,24 +292,31 @@ export function NovaFloatingWidget({
           </div>
 
           {/* Messages Scroll Area */}
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto bg-[#10182B]/95 p-3.5 sm:p-4">
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleScroll}
+            className="relative min-h-0 flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto bg-[#070B16] p-3.5 sm:p-4"
+          >
             {messages.map((m) => (
               <div
                 key={m.id}
                 className={`flex gap-2.5 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {m.sender === 'nova' && <NovaAvatar size="sm" className="mt-1 shrink-0" />}
-                <div className="min-w-0 max-w-[85%]">
-                  <FormattedMessage
+                <div className="min-w-0 max-w-[86%]">
+                  <NovaMessageRenderer
                     text={m.text}
                     sender={m.sender}
                     model={m.model}
                     isBookmarked={m.isBookmarked}
                     onToggleBookmark={() => toggleBookmarkMessage(m.id)}
+                    onOpenInArena={handleOpenInArena}
+                    canRegenerate={m.id === lastNovaMsgId && !isGenerating}
+                    onRegenerate={() => void regenerateLastResponse()}
                   />
                   <div
-                    className={`mt-1 font-mono text-[10px] ${
-                      m.sender === 'user' ? 'text-right text-[#A8B3CF]' : 'text-[#A8B3CF]'
+                    className={`mt-1 font-mono text-[10px] text-[#64748B] ${
+                      m.sender === 'user' ? 'text-right' : 'text-left'
                     }`}
                   >
                     {new Date(m.timestamp).toLocaleTimeString([], {
@@ -253,34 +329,46 @@ export function NovaFloatingWidget({
             ))}
 
             {isGenerating && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#22D3EE]/25 bg-[#080D1A] p-3 text-xs text-[#64F4C3]">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#22D3EE]/25 bg-[#0B1222] p-3 text-xs text-[#64F4C3]">
                 <div className="flex min-w-0 items-center gap-2">
                   <NovaAvatar size="sm" thinking />
-                  <span className="truncate">NOVA is reasoning...</span>
+                  <span className="truncate">
+                    {connectionStatus === 'live' ? 'NOVA is responding...' : 'Preparing answer...'}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={stopGeneration}
-                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-[#EF4444]/20 px-2.5 py-1 text-[11px] font-semibold text-[#F87171] hover:bg-[#EF4444]/30"
+                  className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg bg-[#EF4444]/15 px-2.5 py-1 text-[11px] font-semibold text-[#F87171] hover:bg-[#EF4444]/25"
                 >
                   <Square className="h-3 w-3 fill-current" />
                   <span>Stop</span>
                 </button>
               </div>
             )}
-            <div ref={chatEndRef} />
           </div>
+
+          {!isNearBottom && (
+            <button
+              type="button"
+              onClick={() => scrollToLatest('smooth')}
+              className="mx-auto -mt-9 mb-2 z-10 inline-flex items-center gap-1 rounded-full border border-[#22D3EE]/40 bg-[#0B1222]/95 px-2.5 py-1 font-mono text-[10px] text-[#22D3EE] shadow-md hover:border-[#64F4C3] hover:text-[#64F4C3]"
+            >
+              <ArrowDown className="h-3 w-3" />
+              <span>Latest</span>
+            </button>
+          )}
 
           {/* Quick Action Chips */}
           <div className="border-t border-[#A8B3CF]/15 bg-[#080D1A] px-3 py-2">
             <div className="flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
-              {quickPrompts.map((qp, idx) => (
+              {quickPrompts.map((qp) => (
                 <button
-                  key={idx}
+                  key={qp}
                   type="button"
                   disabled={isGenerating}
                   onClick={() => handleQuickPrompt(qp)}
-                  className="min-h-[34px] shrink-0 rounded-lg border border-[#A8B3CF]/20 bg-[#17223B]/70 px-2.5 py-1 font-mono text-[11px] text-[#F8FAFC] transition-colors hover:border-[#22D3EE] hover:text-[#64F4C3] disabled:opacity-50"
+                  className="min-h-[32px] shrink-0 rounded-lg border border-[#A8B3CF]/18 bg-[#121B30] px-2.5 py-1 font-mono text-[11px] text-[#E2E8F0] transition-colors hover:border-[#22D3EE] hover:text-[#64F4C3] disabled:opacity-50"
                 >
                   {qp}
                 </button>
@@ -288,18 +376,20 @@ export function NovaFloatingWidget({
             </div>
           </div>
 
-          {/* Input Form */}
+          {/* Input Form (Enter to send, Shift+Enter for newline) */}
           <form
             onSubmit={handleFormSubmit}
-            className="flex items-center gap-2 border-t border-[#A8B3CF]/15 bg-[#080D1A] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-b-[20px]"
+            className="flex items-end gap-2 border-t border-[#A8B3CF]/15 bg-[#080D1A] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-b-[20px]"
           >
-            <input
-              type="text"
+            <textarea
+              ref={textareaRef}
+              rows={1}
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
+              onKeyDown={handleKeyDown}
               placeholder="Ask NOVA anything..."
               aria-label="Ask NOVA a question"
-              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 text-sm text-[#F8FAFC] placeholder:text-[#A8B3CF]/55 focus:border-[#22D3EE] focus:outline-none sm:text-xs"
+              className="max-h-[110px] min-h-[44px] min-w-0 flex-1 resize-none rounded-xl border border-[#A8B3CF]/25 bg-[#121B30] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#A8B3CF]/55 focus:border-[#22D3EE] focus:outline-none sm:text-xs"
             />
             {isGenerating ? (
               <Button
@@ -317,7 +407,7 @@ export function NovaFloatingWidget({
                 type="submit"
                 variant="primary"
                 size="sm"
-                disabled={!inputVal.trim()}
+                disabled={!inputVal.trim() || isGenerating}
                 aria-label="Send message to NOVA"
                 className="min-h-[44px] min-w-[44px] shrink-0"
               >

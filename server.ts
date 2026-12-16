@@ -7,6 +7,11 @@ import { GoogleGenAI } from '@google/genai';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { createServer as createViteServer } from 'vite';
+import {
+  handleMentorRequest,
+  type CurriculumShape,
+  type MentorRequestPayload,
+} from './server/novaMentor';
 
 dotenv.config();
 
@@ -42,40 +47,11 @@ const adminApp = hasValidFirebaseProject
     : initializeApp({ projectId: firebaseConfig.projectId })
   : null;
 
-interface MentorRequestBody {
-  levelId?: string;
-  levelTitle?: string;
-  objective?: string;
-  notes?: string[];
-  sources?: string[];
-  action?: string;
-  question?: string;
-  role?: string;
-  learningMemory?: {
-    preferredStyle?: string;
-    programmingLanguage?: string;
-    careerObjective?: string;
-  };
-}
-
-interface CurriculumCacheShape {
-  routes?: Record<string, { project: string; sequence: string[]; checks: string[]; evidence: string }>;
-  levels: Array<{
-    id: string;
-    title: string;
-    objective: string;
-    notes: string[];
-    sources: string[];
-    world?: string;
-    practice?: Array<{ name: string; task: string }>;
-  }>;
-}
-
 const curriculumPath = path.resolve(__dirname, 'src/data/curriculum.json');
-let curriculumCache: CurriculumCacheShape | null = null;
+let curriculumCache: CurriculumShape | null = null;
 try {
   if (fs.existsSync(curriculumPath)) {
-    curriculumCache = JSON.parse(fs.readFileSync(curriculumPath, 'utf-8')) as CurriculumCacheShape;
+    curriculumCache = JSON.parse(fs.readFileSync(curriculumPath, 'utf-8')) as CurriculumShape;
   }
 } catch {
   curriculumCache = null;
@@ -165,11 +141,14 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
+    const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
     res.json({
       status: 'ok',
       track: 'B',
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      geminiConfigured,
       geminiModel: PRIMARY_GEMINI_MODEL,
+      offlineAssistantAvailable: Boolean(curriculumCache),
+      statusReason: geminiConfigured ? 'ready' : 'missing_api_key',
       firebaseAdminConfigured: Boolean(adminApp),
       firebaseProjectId: firebaseConfig.projectId || null,
       authMode: adminApp ? 'firebase-admin-verified' : 'guest-local-ready',
@@ -240,143 +219,22 @@ async function startServer() {
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
 
-  // Scoped AI Mentor endpoint via server-side Gemini Interactions API with smart fallback
+  // Scoped AI Mentor endpoint via server-side Gemini Interactions API with curriculum-aware Offline Study Assistant
   app.post('/api/mentor', async (req, res) => {
-    const body = (req.body ?? {}) as MentorRequestBody;
-    const levelId = typeof body.levelId === 'string' ? body.levelId.trim().slice(0, 12) : '';
-    const action = typeof body.action === 'string' ? body.action.trim().slice(0, 40) : 'explain';
-    const question = typeof body.question === 'string' ? body.question.trim().slice(0, 600) : '';
-    const role = typeof body.role === 'string' ? body.role.trim().slice(0, 60) : 'Student';
-    const learningStyle = body.learningMemory?.preferredStyle || 'simple';
-    const progLang = body.learningMemory?.programmingLanguage || 'Python';
-    const careerObj = body.learningMemory?.careerObjective || role;
-
-    const matchedLevel = curriculumCache?.levels.find((l) => l.id === levelId);
-    if (!matchedLevel) {
-      res.status(400).json({ configured: true, error: 'Valid curriculum levelId is required.' });
-      return;
-    }
-
-    const normalizedQ = question.toLowerCase().trim();
-    const isGreeting =
-      ['hi', 'hello', 'hey', 'good morning', 'good afternoon', 'good evening', 'help', 'help me', 'start'].includes(normalizedQ) ||
-      normalizedQ === '';
-
-    const generateSmartFallbackReply = () => {
-      if (isGreeting) {
-        return `Hey! Welcome back. You're currently exploring **${matchedLevel.title}** in **${matchedLevel.world || 'Learning World'}**. What would you like to work on today?\n\n- Continue your lesson notes\n- Understand a concept\n- Practise a coding problem\n- Ask a specific question`;
-      }
-      const notesSnippet = matchedLevel.notes[0] || matchedLevel.objective;
-      return [
-        `Hey there! For **${matchedLevel.title}**, here is what you need to focus on:`,
-        '',
-        notesSnippet,
-        '',
-        question ? `Regarding your question (*"${question}"*): Break the problem into logical steps, trace variables carefully, and test edge cases.` : 'Ready to practise? Try the Knowledge Quest or Coding Arena exercises for this level.',
-      ].join('\n');
-    };
-
-    if (isGreeting) {
-      res.json({
-        configured: Boolean(process.env.GEMINI_API_KEY),
-        live: Boolean(process.env.GEMINI_API_KEY),
-        model: process.env.GEMINI_API_KEY ? PRIMARY_GEMINI_MODEL : 'curriculum-advisor (offline fallback)',
-        levelId: matchedLevel.id,
-        reply: generateSmartFallbackReply(),
-      });
-      return;
-    }
-
-    const apiKey = process.env.GEMINI_API_KEY;
-
-    if (!apiKey) {
-      res.json({
+    if (!curriculumCache) {
+      res.status(503).json({
         configured: false,
         live: false,
-        model: 'curriculum-advisor (offline fallback)',
-        levelId: matchedLevel.id,
-        reply: generateSmartFallbackReply(),
+        connectionMode: 'offline_assistant',
+        statusReason: 'upstream_unavailable',
+        error: 'Curriculum catalog unavailable on server.',
       });
       return;
     }
 
-    const systemInstruction = [
-      'You are NOVA, a friendly, intelligent, and patient personal technical tutor in SECOND BELL.',
-      `Student profile (internal guidance only, never output profile tags or bracketed prefixes): Preferred explanation style is ${learningStyle}, preferred programming language is ${progLang}, career objective is ${careerObj}.`,
-      'Respond naturally according to the student\'s actual question. Do not use rigid forced templates like "Objective Focus" or "Core Concept" in every response.',
-      'If the student asks a coding question, provide clean markdown code examples. If explaining concepts, use clear analogies and bullet points.',
-      'Never reveal graded boss solutions verbatim, never claim to grant XP or pass levels, and never invent external URLs.',
-      'Keep your tone encouraging, conversational, and professional.',
-    ].join(' ');
-
-    const contextBlock = [
-      `Level: ${matchedLevel.id} — ${matchedLevel.title} (${matchedLevel.world || 'Learning World'})`,
-      `Objective: ${matchedLevel.objective}`,
-      `Lesson notes:\n${matchedLevel.notes.join('\n')}`,
-      `Vetted sources:\n${matchedLevel.sources.join('\n')}`,
-      `Requested action: ${action}`,
-      `Student question: ${question}`,
-    ].join('\n\n');
-
-    try {
-      const ai = getAiClient(apiKey);
-      const runModel = async (modelName: string) =>
-        Promise.race([
-          ai.interactions.create({
-            model: modelName,
-            system_instruction: systemInstruction,
-            input: contextBlock,
-            generation_config: {
-              thinking_level: modelName === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
-            },
-            store: false,
-          }),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('REQUEST_TIMEOUT_45S')), 45000)
-          ),
-        ]);
-
-      let activeModel = PRIMARY_GEMINI_MODEL;
-      let interaction;
-      try {
-        interaction = await runModel(activeModel);
-      } catch {
-        if (activeModel !== FALLBACK_GEMINI_MODEL) {
-          activeModel = FALLBACK_GEMINI_MODEL;
-          interaction = await runModel(activeModel);
-        } else {
-          throw new Error('UPSTREAM_GEMINI_FAILURE');
-        }
-      }
-
-      const answer = interaction.output_text?.trim();
-      if (!answer) {
-        res.json({
-          configured: true,
-          live: false,
-          model: `${activeModel} (offline fallback)`,
-          levelId: matchedLevel.id,
-          reply: generateSmartFallbackReply(),
-        });
-        return;
-      }
-
-      res.json({
-        configured: true,
-        live: true,
-        model: activeModel,
-        levelId: matchedLevel.id,
-        reply: answer,
-      });
-    } catch {
-      res.json({
-        configured: true,
-        live: false,
-        model: `${PRIMARY_GEMINI_MODEL} (offline fallback)`,
-        levelId: matchedLevel.id,
-        reply: generateSmartFallbackReply(),
-      });
-    }
+    const body = (req.body ?? {}) as MentorRequestPayload;
+    const result = await handleMentorRequest(body, curriculumCache);
+    res.json(result);
   });
 
   // Personalised Career Roadmap Study Coach with smart fallback

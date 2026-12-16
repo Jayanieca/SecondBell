@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -71,6 +71,7 @@ import {
   CharacterCustomiseDeck,
   type CustomiseCategory,
 } from '../character/CharacterCustomiseDeck';
+import { useLearningJourney } from '../../context/LearningJourneyContext';
 import { useToast } from '../ui/ToastProvider';
 
 interface CharacterStudioPageProps {
@@ -89,6 +90,7 @@ const STUDIO_STEPS = [
 export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPageProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { authReady } = useLearningJourney();
   const { soundEnabled, toggleSound, playClick, playSelect, playReveal, playUnlock } =
     useSoundEngine();
 
@@ -114,6 +116,34 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
     return '';
   });
   const [nameError, setNameError] = useState<string>('');
+  const hasLocalEditsRef = useRef<boolean>(false);
+  const hydratedAccountKeyRef = useRef<string>('');
+
+  // Sync draft when remote profile restores (without clobbering active edits)
+  useEffect(() => {
+    if (!authReady) return;
+    const accountKey = `${user.uid || 'guest'}:${user.created ? '1' : '0'}:${user.updatedAt || ''}`;
+    if (hydratedAccountKeyRef.current === accountKey) return;
+    hydratedAccountKeyRef.current = accountKey;
+    if (hasLocalEditsRef.current && !user.created) return;
+
+    setDraft({ ...user });
+    setUndoStack([]);
+    setNameInput(
+      user.created
+        ? user.name
+        : user.onboardingState?.started && user.name && user.name !== 'Explorer'
+        ? user.name
+        : ''
+    );
+    setStep(
+      user.created
+        ? 2
+        : user.onboardingState?.started
+        ? Math.max(1, Math.min(5, user.onboardingState.currentStep || 1))
+        : 1
+    );
+  }, [authReady, user]);
 
   // Studio camera, pose, animation & wardrobe preview state
   const [activeCategory, setActiveCategory] = useState<CustomiseCategory>('base');
@@ -132,6 +162,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
 
   const pushUndoAndSet = useCallback(
     (updater: (prev: UserProfile) => UserProfile) => {
+      hasLocalEditsRef.current = true;
       setDraft((prev) => {
         setUndoStack((stack) => [...stack.slice(-19), prev]);
         return updater(prev);
@@ -209,11 +240,12 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
     }
   }, [step, showNovaWelcome, playReveal]);
 
-  // Debounced auto-save for incomplete onboarding (Steps 1–5) so refreshing or navigating away resumes cleanly
+  // Debounced auto-save for incomplete onboarding (Steps 1–5) once authReady has hydrated
   useEffect(() => {
-    if (isReturningEdit || showNovaWelcome) return;
+    if (!authReady || isReturningEdit || showNovaWelcome || !hasLocalEditsRef.current) return;
     const timer = window.setTimeout(() => {
       const trimmedName = nameInput.trim();
+      const savedChoice = user.onboardingState?.novaWelcomeChoice;
       onSaveProfile({
         ...draft,
         name: trimmedName ? trimmedName.slice(0, 24) : draft.name,
@@ -222,12 +254,22 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
           started: true,
           currentStep: Math.max(1, Math.min(5, step)),
           novaWelcomeSeen: false,
+          ...(savedChoice ? { novaWelcomeChoice: savedChoice } : {}),
           updatedAt: new Date().toISOString(),
         },
       });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draft, step, nameInput, isReturningEdit, showNovaWelcome, onSaveProfile]);
+  }, [
+    authReady,
+    draft,
+    step,
+    nameInput,
+    isReturningEdit,
+    showNovaWelcome,
+    onSaveProfile,
+    user.onboardingState?.novaWelcomeChoice,
+  ]);
 
   const handleUndo = () => {
     if (undoStack.length === 0) return;
@@ -388,6 +430,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
       return;
     }
 
+    const savedChoice = user.onboardingState?.novaWelcomeChoice;
     const finalProfile: UserProfile = {
       ...draft,
       name: trimmed.slice(0, 24),
@@ -397,7 +440,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
         started: true,
         currentStep: 5,
         novaWelcomeSeen: isReturningEdit ? Boolean(user.onboardingState?.novaWelcomeSeen) : false,
-        novaWelcomeChoice: user.onboardingState?.novaWelcomeChoice,
+        ...(savedChoice ? { novaWelcomeChoice: savedChoice } : {}),
         updatedAt: new Date().toISOString(),
       },
     };
@@ -1076,6 +1119,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                     value={nameInput}
                     placeholder="Enter your name or handle (1–24 characters)"
                     onChange={(e) => {
+                      hasLocalEditsRef.current = true;
                       setNameInput(e.target.value);
                       if (nameError) setNameError('');
                     }}
@@ -1214,6 +1258,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                     type="button"
                     onClick={() => {
                       playSelect();
+                      hasLocalEditsRef.current = true;
                       setDraft((prev) => ({
                         ...prev,
                         role: roleKey,
@@ -1275,6 +1320,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
               type="button"
               onClick={() => {
                 playSelect();
+                hasLocalEditsRef.current = true;
                 setDraft((prev) => ({ ...prev, exploringBeforeDeciding: true }));
                 setAnimationState('celebrating');
               }}
