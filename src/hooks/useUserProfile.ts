@@ -862,7 +862,10 @@ export function useUserProfile() {
 
   const logout = useCallback(async () => {
     try {
-      await signOut(auth);
+      await Promise.allSettled([
+        signOut(auth),
+        fetch('/api/auth/logout', { method: 'POST' }),
+      ]);
       const guest = readInitialProfile();
       setUser(guest.profile);
       setCloudSyncStatus('guest');

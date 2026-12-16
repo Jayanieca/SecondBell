@@ -179,7 +179,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
             <div>
               <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
                 <Sparkles className="h-4 w-4" />
-                <span>AI Mentor Studio · Powered by Gemini 3.5</span>
+                <span>AI Mentor Studio · {statusMessage}</span>
               </div>
               <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
                 NOVA Study Companion

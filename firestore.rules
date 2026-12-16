@@ -1,8 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- Reusable Security Primitives ---
+    
     function isSignedIn() {
       return request.auth != null;
     }
@@ -11,244 +10,68 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function isOptionalString(data, key, maxLen) {
-      return !data.keys().hasAny([key]) || (data[key] is string && data[key].size() <= maxLen);
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isReviewer() {
       return isSignedIn() && exists(/databases/$(database)/documents/reviewers/$(request.auth.uid));
     }
 
-    // --- Entity Validation Blueprints ---
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid']) &&
              data.uid is string &&
-             data.uid.size() >= 1 &&
              data.uid.size() <= 128 &&
-             isOptionalString(data, 'name', 100) &&
-             isOptionalString(data, 'email', 254) &&
-             isOptionalString(data, 'role', 60);
+             (!data.keys().has('name') || (data.name is string && data.name.size() <= 100)) &&
+             (!data.keys().has('email') || (data.email is string && data.email.size() <= 254));
     }
 
-    function isValidLearningMemory(data) {
-      return data.keys().hasAll(['preferredStyle', 'programmingLanguage', 'careerObjective', 'enabled']) &&
-             data.keys().hasOnly([
-               'preferredStyle',
-               'programmingLanguage',
-               'careerObjective',
-               'revisionTopics',
-               'enabled',
-               'lastUpdated'
-             ]) &&
-             data.preferredStyle in ['simple', 'analogies', 'rigorous', 'socratic'] &&
-             data.programmingLanguage is string &&
-             data.programmingLanguage.size() <= 60 &&
-             data.careerObjective is string &&
-             data.careerObjective.size() <= 100 &&
-             data.enabled is bool &&
-             (!data.keys().hasAny(['revisionTopics']) || (
-               data.revisionTopics is list &&
-               data.revisionTopics.size() <= 30 &&
-               (data.revisionTopics.size() == 0 || data.revisionTopics[0] is string)
-             )) &&
-             isOptionalString(data, 'lastUpdated', 64);
-    }
-
-    function isValidSubmissionStatus(status) {
-      return status in [
-        'Draft',
-        'Submitted',
-        'Pending Review',
-        'Resubmitted',
-        'Changes Requested',
-        'Verified',
-        'Rejected'
-      ];
-    }
-
-    function isValidSubmissionBase(data) {
-      return data.keys().hasAll(['id', 'projectId', 'studentUid', 'status']) &&
-             data.keys().hasOnly([
-               'id',
-               'projectId',
-               'projectTitle',
-               'category',
-               'studentUid',
-               'studentName',
-               'repoUrl',
-               'liveUrl',
-               'notes',
-               'description',
-               'testingEvidence',
-               'completedMilestones',
-               'status',
-               'submittedAt',
-               'reviewerFeedback',
-               'reviewerScore',
-               'reviewedAt',
-               'reviewerUid'
-             ]) &&
-             isValidId(data.id) &&
-             isValidId(data.projectId) &&
-             data.studentUid is string &&
-             data.studentUid.size() >= 1 &&
-             data.studentUid.size() <= 128 &&
-             isValidSubmissionStatus(data.status) &&
-             isOptionalString(data, 'projectTitle', 200) &&
-             isOptionalString(data, 'category', 80) &&
-             isOptionalString(data, 'studentName', 100) &&
-             isOptionalString(data, 'repoUrl', 500) &&
-             isOptionalString(data, 'liveUrl', 500) &&
-             isOptionalString(data, 'notes', 5000) &&
-             isOptionalString(data, 'description', 5000) &&
-             isOptionalString(data, 'testingEvidence', 5000) &&
-             isOptionalString(data, 'submittedAt', 64) &&
-             (!data.keys().hasAny(['completedMilestones']) || (
-               data.completedMilestones is list &&
-               data.completedMilestones.size() <= 50 &&
-               (data.completedMilestones.size() == 0 || data.completedMilestones[0] is number)
-             )) &&
-             isOptionalString(data, 'reviewerFeedback', 5000) &&
-             (!data.keys().hasAny(['reviewerScore']) || (
-               data.reviewerScore is number &&
-               data.reviewerScore >= 0 &&
-               data.reviewerScore <= 100
-             )) &&
-             isOptionalString(data, 'reviewedAt', 64) &&
-             isOptionalString(data, 'reviewerUid', 128);
-    }
-
-    function hasNoReviewerFields(data) {
-      return !data.keys().hasAny([
-        'reviewerFeedback',
-        'reviewerScore',
-        'reviewedAt',
-        'reviewerUid'
-      ]);
-    }
-
-    // --- Default Deny Catch-All ---
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // --- Reviewer Roster (managed strictly by admin/console) ---
+    // Reviewer roster: read by signed-in users, writable only by admin/console
     match /reviewers/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
+      allow read: if isSignedIn();
       allow write: if false;
     }
 
-    // --- User Profiles & Private Subcollections ---
+    // User profile and private subcollections
     match /users/{userId} {
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) &&
-                       isValidId(userId) &&
-                       isValidUserProfile(incoming()) &&
-                       incoming().uid == userId;
-      allow update: if isOwner(userId) &&
-                       isValidId(userId) &&
-                       isValidUserProfile(incoming()) &&
-                       incoming().uid == userId &&
-                       incoming().uid == existing().uid;
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data) && request.resource.data.uid == userId;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data) && request.resource.data.uid == userId && request.resource.data.uid == resource.data.uid;
       allow delete: if isOwner(userId);
 
       match /mentorConversations/{conversationId} {
-        allow get, list: if isOwner(userId);
-        allow create, update: if isOwner(userId) && isValidId(conversationId);
-        allow delete: if isOwner(userId) && isValidId(conversationId);
+        allow read, write: if isOwner(userId) && isValidId(conversationId);
 
         match /messages/{messageId} {
-          allow get, list: if isOwner(userId);
-          allow create, update: if isOwner(userId) && isValidId(messageId);
-          allow delete: if isOwner(userId) && isValidId(messageId);
+          allow read, write: if isOwner(userId) && isValidId(messageId);
         }
       }
 
       match /learningMemory/{docId} {
-        allow get, list: if isOwner(userId);
-        allow create, update: if isOwner(userId) &&
-                                 isValidId(docId) &&
-                                 isValidLearningMemory(incoming());
-        allow delete: if isOwner(userId) && isValidId(docId);
+        allow read, write: if isOwner(userId) && isValidId(docId);
       }
     }
 
-    // --- Top-Level Project Submissions (Strict Tiered Access Control) ---
+    // Top-level project submissions
     match /submissions/{submissionId} {
-      allow get: if isSignedIn() && (existing().studentUid == request.auth.uid || isReviewer());
-      allow list: if isSignedIn() && (existing().studentUid == request.auth.uid || isReviewer());
-
-      // Students may create only their own submissions in initial non-verified states,
-      // and may never populate reviewer-only fields.
-      allow create: if isSignedIn() &&
-                       isValidId(submissionId) &&
-                       isValidSubmissionBase(incoming()) &&
-                       incoming().id == submissionId &&
-                       incoming().studentUid == request.auth.uid &&
-                       incoming().status in ['Draft', 'Submitted', 'Pending Review'] &&
-                       hasNoReviewerFields(incoming());
-
-      // Tiered Update:
-      // Branch 1 — Authorised Reviewer: can update review fields and status, never hijack studentUid/projectId/id.
-      // Branch 2 — Student Owner: can edit permitted draft/submission fields only while NOT Verified;
-      //            cannot modify status to Verified/Rejected/Changes Requested, reviewer identity,
-      //            feedback, timestamps, scores, awarded XP, or permissions.
-      allow update: if isSignedIn() &&
-                       isValidId(submissionId) &&
-                       isValidSubmissionBase(incoming()) &&
-                       incoming().id == existing().id &&
-                       incoming().studentUid == existing().studentUid &&
-                       incoming().projectId == existing().projectId &&
-                       (
-                         (
-                           isReviewer() &&
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'status',
-                             'reviewerFeedback',
-                             'reviewerScore',
-                             'reviewedAt',
-                             'reviewerUid'
-                           ]) &&
-                           incoming().reviewerUid == request.auth.uid
-                         ) ||
-                         (
-                           existing().studentUid == request.auth.uid &&
-                           existing().status != 'Verified' &&
-                           incoming().status in ['Draft', 'Submitted', 'Pending Review', 'Resubmitted'] &&
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'studentName',
-                             'projectTitle',
-                             'category',
-                             'repoUrl',
-                             'liveUrl',
-                             'notes',
-                             'description',
-                             'testingEvidence',
-                             'completedMilestones',
-                             'status',
-                             'submittedAt'
-                           ])
-                         )
-                       );
-
-      allow delete: if isSignedIn() && (
-                       isReviewer() ||
-                       (existing().studentUid == request.auth.uid && existing().status == 'Draft')
-                     );
+      allow get: if isSignedIn() && (resource.data.studentUid == request.auth.uid || isReviewer());
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && 
+                      isValidId(submissionId) && 
+                      request.resource.data.studentUid == request.auth.uid &&
+                      request.resource.data.status in ['Draft', 'Submitted', 'Pending Review'];
+      allow update: if isReviewer() || 
+                      (isSignedIn() && 
+                       resource.data.studentUid == request.auth.uid && 
+                       resource.data.status != 'Verified' && 
+                       request.resource.data.studentUid == request.auth.uid &&
+                       request.resource.data.status in ['Draft', 'Submitted', 'Pending Review', 'Resubmitted']);
+      allow delete: if isReviewer() || (isSignedIn() && resource.data.studentUid == request.auth.uid && resource.data.status == 'Draft');
     }
   }
 }

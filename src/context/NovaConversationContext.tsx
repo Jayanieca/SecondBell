@@ -101,65 +101,85 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   });
 
   const [isGenerating, setIsGenerating] = useState(false);
-  const [connectionStatus, setConnectionStatus] = useState<NovaConnectionStatus>('live');
-  const [statusMessage, setStatusMessage] = useState('NOVA Ready (Gemini 3.5)');
+  const [connectionStatus, setConnectionStatus] = useState<NovaConnectionStatus>('connecting');
+  const [statusMessage, setStatusMessage] = useState('Checking NOVA AI status...');
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const activeUid = user.uid;
 
-  // 0. Load Learning Memory from Firestore when authenticated (preserving existing cloud records)
+  // Check server Gemini availability transparently on mount
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/health')
+      .then((res) => res.json())
+      .then((data: { geminiConfigured?: boolean; geminiModel?: string }) => {
+        if (cancelled) return;
+        if (data.geminiConfigured) {
+          setConnectionStatus('live');
+          setStatusMessage(`NOVA Live (${data.geminiModel || 'Gemini'})`);
+        } else {
+          setConnectionStatus('fallback');
+          setStatusMessage('NOVA Curriculum Advisor (Offline Fallback)');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setConnectionStatus('offline');
+          setStatusMessage('NOVA Offline Study Assistance');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Restore cloud learning memory when authenticated, or guest memory when signed out
   useEffect(() => {
     let isCancelled = false;
 
     async function loadLearningMemory() {
-      if (!activeUid) return;
-      try {
-        const memRef = doc(db, 'users', activeUid, 'learningMemory', 'preferences');
-        const snap = await getDoc(memRef);
-        if (!isCancelled && snap.exists()) {
-          const data = snap.data() as Partial<NovaLearningMemory>;
-          const validStyle =
-            data.preferredStyle === 'simple' ||
-            data.preferredStyle === 'analogies' ||
-            data.preferredStyle === 'rigorous' ||
-            data.preferredStyle === 'socratic'
-              ? data.preferredStyle
-              : DEFAULT_MEMORY.preferredStyle;
-          const loaded: NovaLearningMemory = {
-            preferredStyle: validStyle,
-            programmingLanguage:
-              typeof data.programmingLanguage === 'string' && data.programmingLanguage.trim()
-                ? data.programmingLanguage.trim().slice(0, 60)
-                : DEFAULT_MEMORY.programmingLanguage,
-            careerObjective:
-              typeof data.careerObjective === 'string' && data.careerObjective.trim()
-                ? data.careerObjective.trim().slice(0, 100)
-                : user.role || DEFAULT_MEMORY.careerObjective,
-            revisionTopics: Array.isArray(data.revisionTopics)
-              ? data.revisionTopics
-                  .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
-                  .map((t) => t.trim().slice(0, 80))
-                  .slice(0, 30)
-              : [],
-            enabled: typeof data.enabled === 'boolean' ? data.enabled : true,
-            lastUpdated:
-              typeof data.lastUpdated === 'string'
-                ? data.lastUpdated.slice(0, 64)
-                : new Date().toISOString(),
-          };
-          setLearningMemory(loaded);
-          try {
-            window.localStorage.setItem(GUEST_MEMORY_KEY, JSON.stringify(loaded));
-          } catch {
-            // ignore cache write failure
+      if (activeUid) {
+        try {
+          const memSnap = await getDoc(doc(db, 'users', activeUid, 'learningMemory', 'preferences'));
+          if (!isCancelled) {
+            if (memSnap.exists()) {
+              const cloudMem = memSnap.data() as Partial<NovaLearningMemory>;
+              setLearningMemory({
+                ...DEFAULT_MEMORY,
+                ...cloudMem,
+                careerObjective: cloudMem.careerObjective || user.role || 'Software Engineer',
+              });
+            } else {
+              setLearningMemory({
+                ...DEFAULT_MEMORY,
+                careerObjective: user.role || 'Software Engineer',
+              });
+            }
           }
+        } catch (err) {
+          console.warn('Could not load cloud learning memory:', err);
         }
-      } catch (err) {
-        console.warn('Firestore learningMemory load error, retaining local memory:', err);
+      } else {
+        try {
+          const raw = window.localStorage.getItem(GUEST_MEMORY_KEY);
+          if (raw && !isCancelled) {
+            setLearningMemory(JSON.parse(raw) as NovaLearningMemory);
+            return;
+          }
+        } catch {
+          // ignore
+        }
+        if (!isCancelled) {
+          setLearningMemory({
+            ...DEFAULT_MEMORY,
+            careerObjective: user.role || 'Software Engineer',
+          });
+        }
       }
     }
 
     void loadLearningMemory();
+
     return () => {
       isCancelled = true;
     };
@@ -497,6 +517,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
 
         const data = (await res.json()) as {
           configured?: boolean;
+          live?: boolean;
           model?: string;
           reply?: string;
           error?: string;
@@ -506,21 +527,27 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
           data.reply || data.error || 'Here are the curriculum guidelines and saved hints for this topic.';
 
         const novaMsgId = `msg-nova-${Date.now()}`;
-        const isSynthesized = data.model?.includes('synthesized');
+        const isFallback =
+          data.live === false ||
+          data.configured === false ||
+          Boolean(data.model?.includes('fallback')) ||
+          Boolean(data.model?.includes('synthesized'));
         const novaMsg: NovaChatMessage = {
           id: novaMsgId,
           conversationId: convId,
           sender: 'nova',
           text: replyText,
           timestamp: new Date().toISOString(),
-          model: data.model || 'gemini-3.5-flash-lite',
+          model: data.model || 'curriculum-advisor (offline fallback)',
           contextLevelId: context?.levelId,
         };
 
         setMessages((prev) => [...prev, novaMsg]);
-        setConnectionStatus(isSynthesized ? 'fallback' : 'live');
+        setConnectionStatus(isFallback ? 'fallback' : 'live');
         setStatusMessage(
-          isSynthesized ? 'NOVA Study Companion (Curriculum Advisor)' : 'NOVA Live (Gemini 3.5)'
+          isFallback
+            ? 'NOVA Curriculum Advisor (Offline Fallback)'
+            : `NOVA Live (${data.model || 'Gemini'})`
         );
 
         if (activeUid) {
@@ -585,28 +612,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   const updateLearningMemory = useCallback(
     (updates: Partial<NovaLearningMemory>) => {
       setLearningMemory((prev) => {
-        const nextStyle =
-          updates.preferredStyle === 'simple' ||
-          updates.preferredStyle === 'analogies' ||
-          updates.preferredStyle === 'rigorous' ||
-          updates.preferredStyle === 'socratic'
-            ? updates.preferredStyle
-            : prev.preferredStyle;
-        const next: NovaLearningMemory = {
-          preferredStyle: nextStyle,
-          programmingLanguage: (updates.programmingLanguage ?? prev.programmingLanguage)
-            .trim()
-            .slice(0, 60),
-          careerObjective: (updates.careerObjective ?? prev.careerObjective)
-            .trim()
-            .slice(0, 100),
-          revisionTopics: (updates.revisionTopics ?? prev.revisionTopics)
-            .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
-            .map((t) => t.trim().slice(0, 80))
-            .slice(0, 30),
-          enabled: typeof updates.enabled === 'boolean' ? updates.enabled : prev.enabled,
-          lastUpdated: new Date().toISOString(),
-        };
+        const next = { ...prev, ...updates, lastUpdated: new Date().toISOString() };
         try {
           window.localStorage.setItem(GUEST_MEMORY_KEY, JSON.stringify(next));
         } catch {
@@ -624,11 +630,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   );
 
   const clearLearningMemory = useCallback(() => {
-    const fresh: NovaLearningMemory = {
-      ...DEFAULT_MEMORY,
-      careerObjective: (user.role || 'Software Engineer').slice(0, 100),
-      lastUpdated: new Date().toISOString(),
-    };
+    const fresh = { ...DEFAULT_MEMORY, careerObjective: user.role || 'Software Engineer' };
     setLearningMemory(fresh);
     try {
       window.localStorage.removeItem(GUEST_MEMORY_KEY);

@@ -14,6 +14,33 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const isProduction = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT) || 3000;
+const PRIMARY_GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+interface FirebaseAppletConfig {
+  projectId?: string;
+  firestoreDatabaseId?: string;
+}
+
+const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
+let firebaseConfig: FirebaseAppletConfig = {};
+try {
+  if (fs.existsSync(firebaseConfigPath)) {
+    firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as FirebaseAppletConfig;
+  }
+} catch {
+  firebaseConfig = {};
+}
+
+const hasValidFirebaseProject =
+  Boolean(firebaseConfig.projectId) &&
+  firebaseConfig.projectId !== 'remixed-project-id';
+
+const adminApp = hasValidFirebaseProject
+  ? getApps().length
+    ? getApp()
+    : initializeApp({ projectId: firebaseConfig.projectId })
+  : null;
 
 interface MentorRequestBody {
   levelId?: string;
@@ -57,106 +84,68 @@ async function startServer() {
       status: 'ok',
       track: 'B',
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      authMode: 'guest-local-ready',
+      geminiModel: PRIMARY_GEMINI_MODEL,
+      firebaseAdminConfigured: Boolean(adminApp),
+      firebaseProjectId: firebaseConfig.projectId || null,
+      authMode: adminApp ? 'firebase-admin-verified' : 'guest-local-ready',
     });
   });
 
-  const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
-  let firebaseProjectId = '';
-  try {
-    if (fs.existsSync(firebaseConfigPath)) {
-      const cfg = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
-        projectId?: string;
-      };
-      firebaseProjectId = typeof cfg.projectId === 'string' ? cfg.projectId.trim() : '';
-    }
-  } catch {
-    firebaseProjectId = '';
-  }
-
-  // Initialize Firebase Admin SDK with projectId only (verifyIdToken requires no IAM role)
-  const adminApp =
-    firebaseProjectId && firebaseProjectId !== 'remixed-project-id'
-      ? getApps().length
-        ? getApp()
-        : initializeApp({ projectId: firebaseProjectId })
-      : null;
-
-  // Backend auth/session verification using Firebase Admin SDK verifyIdToken()
+  // Backend auth/session descriptor verifying Firebase ID token via Firebase Admin SDK
   app.get('/api/auth/session', async (req, res) => {
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      res.json({
-        authenticated: false,
-        mode: 'guest_local',
-        message: 'Guest local persistence active.',
-      });
-      return;
-    }
-
-    const token = authHeader.slice(7).trim();
-    if (!token) {
-      res.status(401).json({
-        authenticated: false,
-        mode: 'invalid_token',
-        code: 'MISSING_TOKEN',
-        message: 'Missing Firebase ID token.',
-      });
-      return;
-    }
-
-    if (!adminApp) {
-      res.status(503).json({
-        authenticated: false,
-        mode: 'verification_unavailable',
-        code: 'ADMIN_NOT_CONFIGURED',
-        message: 'Firebase Admin verification is not configured.',
-      });
-      return;
-    }
-
-    try {
-      const decoded = await getAuth(adminApp).verifyIdToken(token);
-      res.json({
-        authenticated: true,
-        mode: 'firebase_auth',
-        uid: decoded.uid,
-        email: decoded.email ?? null,
-        emailVerified: Boolean(decoded.email_verified),
-        authTime: decoded.auth_time,
-        expiresAt: decoded.exp,
-        message: 'Authenticated via verified Firebase Admin ID token.',
-      });
-    } catch (err: unknown) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : '';
-      if (code === 'auth/id-token-expired') {
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.slice(7).trim();
+      if (!token) {
         res.status(401).json({
           authenticated: false,
-          mode: 'expired_token',
-          code: 'TOKEN_EXPIRED',
-          message: 'Firebase ID token has expired. Please refresh your session or sign in again.',
+          mode: 'invalid_token',
+          message: 'Empty Bearer token.',
         });
         return;
       }
-      res.status(401).json({
-        authenticated: false,
-        mode: 'invalid_token',
-        code: 'INVALID_TOKEN',
-        message: 'Invalid Firebase ID token.',
-      });
+      if (!adminApp) {
+        res.status(503).json({
+          authenticated: false,
+          mode: 'admin_unconfigured',
+          message: 'Firebase project configuration is not initialized.',
+        });
+        return;
+      }
+      try {
+        const decoded = await getAuth(adminApp).verifyIdToken(token);
+        res.json({
+          authenticated: true,
+          uid: decoded.uid,
+          email: decoded.email ?? null,
+          emailVerified: Boolean(decoded.email_verified),
+          mode: 'firebase_auth',
+          message: 'Verified Firebase ID token.',
+        });
+        return;
+      } catch (err: unknown) {
+        res.status(401).json({
+          authenticated: false,
+          mode: 'invalid_token',
+          message: err instanceof Error ? err.message : 'Firebase ID token verification failed.',
+        });
+        return;
+      }
     }
-  });
-
-  // Stateless logout acknowledgment (Firebase JWT sessions are cleared client-side)
-  app.post('/api/auth/logout', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
     res.json({
       authenticated: false,
       mode: 'guest_local',
-      message: 'Session cleared. Returned to guest local mode.',
+      message: 'Guest local persistence active.',
+    });
+  });
+
+  app.post('/api/auth/logout', (_req, res) => {
+    res.clearCookie('__session');
+    res.json({
+      ok: true,
+      authenticated: false,
+      mode: 'guest_local',
+      message: 'Session cleared; switched to guest local mode.',
     });
   });
 
@@ -196,8 +185,7 @@ async function startServer() {
       res.json({
         configured: false,
         live: false,
-        fallback: true,
-        model: 'fallback-study-advisor',
+        model: 'curriculum-advisor (offline fallback)',
         levelId: matchedLevel.id,
         reply: generateSmartFallbackReply(),
       });
@@ -223,27 +211,41 @@ async function startServer() {
 
     try {
       const ai = getAiClient(apiKey);
+      const runModel = async (modelName: string) =>
+        Promise.race([
+          ai.interactions.create({
+            model: modelName,
+            system_instruction: systemInstruction,
+            input: contextBlock,
+            generation_config: {
+              thinking_level: modelName === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+            },
+            store: false,
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('REQUEST_TIMEOUT_45S')), 45000)
+          ),
+        ]);
 
-      const interaction = await Promise.race([
-        ai.interactions.create({
-          model: 'gemini-4-hydrogen',
-          system_instruction: systemInstruction,
-          input: contextBlock,
-          generation_config: { thinking_level: 'low' },
-          store: false,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('REQUEST_TIMEOUT_45S')), 45000)
-        ),
-      ]);
+      let activeModel = PRIMARY_GEMINI_MODEL;
+      let interaction;
+      try {
+        interaction = await runModel(activeModel);
+      } catch {
+        if (activeModel !== FALLBACK_GEMINI_MODEL) {
+          activeModel = FALLBACK_GEMINI_MODEL;
+          interaction = await runModel(activeModel);
+        } else {
+          throw new Error('UPSTREAM_GEMINI_FAILURE');
+        }
+      }
 
       const answer = interaction.output_text?.trim();
       if (!answer) {
         res.json({
           configured: true,
           live: false,
-          fallback: true,
-          model: 'fallback-study-advisor',
+          model: `${activeModel} (offline fallback)`,
           levelId: matchedLevel.id,
           reply: generateSmartFallbackReply(),
         });
@@ -253,8 +255,7 @@ async function startServer() {
       res.json({
         configured: true,
         live: true,
-        fallback: false,
-        model: 'gemini-4-hydrogen',
+        model: activeModel,
         levelId: matchedLevel.id,
         reply: answer,
       });
@@ -262,8 +263,7 @@ async function startServer() {
       res.json({
         configured: true,
         live: false,
-        fallback: true,
-        model: 'fallback-study-advisor',
+        model: `${PRIMARY_GEMINI_MODEL} (offline fallback)`,
         levelId: matchedLevel.id,
         reply: generateSmartFallbackReply(),
       });
@@ -324,8 +324,7 @@ async function startServer() {
       res.json({
         configured: false,
         live: false,
-        fallback: true,
-        model: 'fallback-study-advisor',
+        model: 'curriculum-advisor (offline fallback)',
         advice: generateSmartRoadmapFallback(),
       });
       return;
@@ -370,19 +369,34 @@ async function startServer() {
 
     try {
       const ai = getAiClient(apiKey);
+      const runCoachModel = async (modelName: string) =>
+        Promise.race([
+          ai.interactions.create({
+            model: modelName,
+            system_instruction: systemInstruction,
+            input: prompt,
+            generation_config: {
+              thinking_level: modelName === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+            },
+            store: false,
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('REQUEST_TIMEOUT_45S')), 45000)
+          ),
+        ]);
 
-      const interaction = await Promise.race([
-        ai.interactions.create({
-          model: 'gemini-4-hydrogen',
-          system_instruction: systemInstruction,
-          input: prompt,
-          generation_config: { thinking_level: 'low' },
-          store: false,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('REQUEST_TIMEOUT_45S')), 45000)
-        ),
-      ]);
+      let activeModel = PRIMARY_GEMINI_MODEL;
+      let interaction;
+      try {
+        interaction = await runCoachModel(activeModel);
+      } catch {
+        if (activeModel !== FALLBACK_GEMINI_MODEL) {
+          activeModel = FALLBACK_GEMINI_MODEL;
+          interaction = await runCoachModel(activeModel);
+        } else {
+          throw new Error('UPSTREAM_GEMINI_FAILURE');
+        }
+      }
 
       const rawText = interaction.output_text?.trim() ?? '';
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -390,8 +404,7 @@ async function startServer() {
         res.json({
           configured: true,
           live: false,
-          fallback: true,
-          model: 'fallback-study-advisor',
+          model: `${activeModel} (offline fallback)`,
           advice: generateSmartRoadmapFallback(),
         });
         return;
@@ -417,8 +430,7 @@ async function startServer() {
         res.json({
           configured: true,
           live: false,
-          fallback: true,
-          model: 'fallback-study-advisor',
+          model: `${activeModel} (offline fallback)`,
           advice: generateSmartRoadmapFallback(),
         });
         return;
@@ -450,8 +462,7 @@ async function startServer() {
       res.json({
         configured: true,
         live: true,
-        fallback: false,
-        model: 'gemini-4-hydrogen',
+        model: activeModel,
         advice: {
           strategySummary,
           careerRelevance,
@@ -464,8 +475,7 @@ async function startServer() {
       res.json({
         configured: true,
         live: false,
-        fallback: true,
-        model: 'fallback-study-advisor',
+        model: `${PRIMARY_GEMINI_MODEL} (offline fallback)`,
         advice: generateSmartRoadmapFallback(),
       });
     }

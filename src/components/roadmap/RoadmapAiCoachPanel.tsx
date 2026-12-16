@@ -32,6 +32,7 @@ export function RoadmapAiCoachPanel({
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [advice, setAdvice] = useState<AiAdvicePayload | null>(null);
+  const [adviceIsLive, setAdviceIsLive] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [unconfigured, setUnconfigured] = useState(false);
 
@@ -68,6 +69,8 @@ export function RoadmapAiCoachPanel({
 
       const data = (await response.json()) as {
         configured?: boolean;
+        live?: boolean;
+        model?: string;
         advice?: AiAdvicePayload;
         error?: string;
       };
@@ -83,6 +86,13 @@ export function RoadmapAiCoachPanel({
         return;
       }
 
+      const isLiveResponse =
+        data.live === true &&
+        data.configured !== false &&
+        !data.model?.includes('fallback') &&
+        !data.model?.includes('synthesized');
+      setUnconfigured(data.configured === false);
+      setAdviceIsLive(isLiveResponse);
       setAdvice(data.advice);
     } catch {
       setErrorMsg(
@@ -203,9 +213,15 @@ export function RoadmapAiCoachPanel({
 
           {advice ? (
             <div className="space-y-3 text-xs text-[#E2E8F0]">
+              {!adviceIsLive && (
+                <div className="rounded-[10px] border border-[#FBBF24]/35 bg-[#FBBF24]/10 px-3 py-2 text-[11px] text-[#FDE68A]">
+                  <strong>{unconfigured ? 'Offline Advisor Fallback (API key not configured): ' : 'Curriculum Fallback Active: '}</strong>
+                  Showing deterministic curriculum study guidance rather than live Gemini generation.
+                </div>
+              )}
               <div>
                 <span className="font-semibold text-[#C4B5FD]">
-                  Live AI Strategy Summary:
+                  {adviceIsLive ? 'Live AI Strategy Summary:' : 'Curriculum Strategy Summary (Fallback):'}
                 </span>
                 <p className="mt-1 mb-0 leading-relaxed">{advice.strategySummary}</p>
               </div>
