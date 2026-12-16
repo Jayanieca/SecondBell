@@ -93,48 +93,58 @@ export const InteractiveUniverseMap = forwardRef<
   const [hoveredWorldIndex, setHoveredWorldIndex] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  const getFitZoom = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return 0.78;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return 0.78;
+    const fitScale = Math.min(rect.width / UNIVERSE_WIDTH, rect.height / UNIVERSE_HEIGHT);
+    return Number(Math.max(MIN_ZOOM, Math.min(1.12, fitScale * 1.15)).toFixed(3));
+  }, []);
+
   const [camera, setCamera] = useState<UniverseCameraState>(() => {
     const savedX = user.mapState?.cameraX;
     const savedY = user.mapState?.cameraY;
     const savedZoom = user.mapState?.cameraZoom;
-    if (
-      typeof savedX === 'number' &&
-      typeof savedY === 'number' &&
-      typeof savedZoom === 'number' &&
-      Number.isFinite(savedZoom)
-    ) {
-      return {
-        x: savedX,
-        y: savedY,
-        zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, savedZoom)),
-      };
-    }
-    return { x: 0, y: 0, zoom: 0.72 };
+    const fitZ = 0.78;
+    const initialZoom =
+      typeof savedZoom === 'number' && Number.isFinite(savedZoom)
+        ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, savedZoom))
+        : fitZ;
+    const isAtFit = initialZoom <= fitZ + 0.01;
+    return {
+      x: isAtFit ? 0 : (typeof savedX === 'number' ? savedX : 0),
+      y: isAtFit ? 0 : (typeof savedY === 'number' ? savedY : 0),
+      zoom: initialZoom,
+    };
   });
 
   const clampPan = useCallback((x: number, y: number, zoom: number): UniverseCameraState => {
     const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
-    const maxPanX = Math.max(260, 760 * z);
-    const maxPanY = Math.max(190, 500 * z);
+    const fitZ = getFitZoom();
+    // When zoomed out or at screen fit (<= fitZ + 0.01), lock map to screen fit (x: 0, y: 0)
+    if (z <= fitZ + 0.01) {
+      return {
+        x: 0,
+        y: 0,
+        zoom: Number(z.toFixed(3)),
+      };
+    }
+    // When zoomed in (> fitZ + 0.01), allow panning
+    const zoomDelta = z - fitZ;
+    const maxPanX = Math.max(120, 850 * zoomDelta);
+    const maxPanY = Math.max(90, 600 * zoomDelta);
     return {
       x: Math.max(-maxPanX, Math.min(maxPanX, x)),
       y: Math.max(-maxPanY, Math.min(maxPanY, y)),
       zoom: Number(z.toFixed(3)),
     };
-  }, []);
+  }, [getFitZoom]);
 
   const fitCamera = useCallback(() => {
-    const el = containerRef.current;
-    if (!el) {
-      setCamera({ x: 0, y: 0, zoom: 0.78 });
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const fitScale = Math.min(rect.width / UNIVERSE_WIDTH, rect.height / UNIVERSE_HEIGHT);
-    const targetZoom = Math.max(MIN_ZOOM, Math.min(1.12, fitScale * 1.15));
-    setCamera({ x: 0, y: 0, zoom: Number(targetZoom.toFixed(3)) });
-  }, []);
+    const fitZ = getFitZoom();
+    setCamera({ x: 0, y: 0, zoom: fitZ });
+  }, [getFitZoom]);
 
   // Only fit automatically on initial mount when there is no saved camera
   const didInitialFitRef = useRef(typeof user.mapState?.cameraZoom === 'number');
