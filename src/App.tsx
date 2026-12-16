@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -8,29 +8,46 @@ import {
   useParams,
 } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
-import { AboutPage } from './components/pages/AboutPage';
-import { AchievementsPage } from './components/pages/AchievementsPage';
-import { AiMentorPage } from './components/pages/AiMentorPage';
-import { BossBattlePage } from './components/pages/BossBattlePage';
-import { CharacterStudioPage } from './components/pages/CharacterStudioPage';
-import { CodingArenaPage } from './components/pages/CodingArenaPage';
-import { DashboardPage } from './components/pages/DashboardPage';
 import { LandingPage } from './components/pages/LandingPage';
-import { LearningQuestPage } from './components/pages/LearningQuestPage';
-import { PassportPage } from './components/pages/PassportPage';
-import { ProjectArenaPage } from './components/pages/ProjectArenaPage';
-import { RoadmapPage } from './components/pages/RoadmapPage';
-import { SettingsPage } from './components/pages/SettingsPage';
-import { SkillAssessmentPage } from './components/pages/SkillAssessmentPage';
-import { SkillGapAnalysisPage } from './components/pages/SkillGapAnalysisPage';
-import { WorldAtlasPage } from './components/pages/WorldAtlasPage';
-import { WorldDetailPage } from './components/pages/WorldDetailPage';
-import { ReviewerWorkspacePage } from './components/pages/ReviewerWorkspacePage';
+import { RouteLoadingFallback } from './components/ui/LoadingSkeleton';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { LearningJourneyProvider } from './context/LearningJourneyContext';
 import { NovaProvider } from './context/NovaConversationContext';
-import { curriculumErrors } from './data/loadCurriculum';
+import { curriculumErrors, levelsById, worlds } from './data/loadCurriculum';
 import { useUserProfile } from './hooks/useUserProfile';
+
+const AboutPage = lazy(() => import('./components/pages/AboutPage').then((m) => ({ default: m.AboutPage })));
+const AchievementsPage = lazy(() => import('./components/pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage })));
+const AiMentorPage = lazy(() => import('./components/pages/AiMentorPage').then((m) => ({ default: m.AiMentorPage })));
+const BossBattlePage = lazy(() => import('./components/pages/BossBattlePage').then((m) => ({ default: m.BossBattlePage })));
+const CharacterStudioPage = lazy(() => import('./components/pages/CharacterStudioPage').then((m) => ({ default: m.CharacterStudioPage })));
+const CodingArenaPage = lazy(() => import('./components/pages/CodingArenaPage').then((m) => ({ default: m.CodingArenaPage })));
+const DashboardPage = lazy(() => import('./components/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const LearningQuestPage = lazy(() => import('./components/pages/LearningQuestPage').then((m) => ({ default: m.LearningQuestPage })));
+const PassportPage = lazy(() => import('./components/pages/PassportPage').then((m) => ({ default: m.PassportPage })));
+const ProjectArenaPage = lazy(() => import('./components/pages/ProjectArenaPage').then((m) => ({ default: m.ProjectArenaPage })));
+const ReviewerWorkspacePage = lazy(() => import('./components/pages/ReviewerWorkspacePage').then((m) => ({ default: m.ReviewerWorkspacePage })));
+const RoadmapPage = lazy(() => import('./components/pages/RoadmapPage').then((m) => ({ default: m.RoadmapPage })));
+const SettingsPage = lazy(() => import('./components/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const SkillAssessmentPage = lazy(() => import('./components/pages/SkillAssessmentPage').then((m) => ({ default: m.SkillAssessmentPage })));
+const SkillGapAnalysisPage = lazy(() => import('./components/pages/SkillGapAnalysisPage').then((m) => ({ default: m.SkillGapAnalysisPage })));
+const WorldAtlasPage = lazy(() => import('./components/pages/WorldAtlasPage').then((m) => ({ default: m.WorldAtlasPage })));
+const WorldDetailPage = lazy(() => import('./components/pages/WorldDetailPage').then((m) => ({ default: m.WorldDetailPage })));
+
+function AppRouteFallback() {
+  const { pathname } = useLocation();
+  const levelMatch = pathname.match(/^\/(?:quest|arena|boss)\/([A-Z]\d+)/);
+  const worldMatch = pathname.match(/^\/worlds\/(\d+)/);
+  const level = levelMatch ? levelsById[levelMatch[1]] : undefined;
+  const world = worldMatch ? worlds[Number(worldMatch[1])] : undefined;
+  return (
+    <RouteLoadingFallback
+      pathname={pathname}
+      levelTitle={level ? `${level.id}: ${level.title}` : undefined}
+      worldName={world?.name}
+    />
+  );
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -135,7 +152,8 @@ function AppRoutes() {
           onLogout={logout}
         >
           <ScrollToTop />
-          <Routes>
+          <Suspense fallback={<AppRouteFallback />}>
+            <Routes>
           <Route
             path="/"
             element={
@@ -316,6 +334,7 @@ function AppRoutes() {
         />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+          </Suspense>
       </AppLayout>
       </NovaProvider>
     </LearningJourneyProvider>

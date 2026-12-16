@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { EditorState, Compartment } from '@codemirror/state';
+import { EditorState, Compartment, type Extension } from '@codemirror/state';
 import {
   EditorView,
   keymap,
@@ -15,13 +15,6 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { python } from '@codemirror/lang-python';
-import { javascript } from '@codemirror/lang-javascript';
-import { cpp } from '@codemirror/lang-cpp';
-import { java } from '@codemirror/lang-java';
-import { sql } from '@codemirror/lang-sql';
-import { html } from '@codemirror/lang-html';
-import { css } from '@codemirror/lang-css';
 
 export type EditorLanguageId =
   | 'python'
@@ -46,26 +39,43 @@ interface CodeEditorPaneProps {
   ariaLabel?: string;
 }
 
-function resolveLanguageExtension(language: EditorLanguageId) {
+const languageExtensionCache = new Map<EditorLanguageId, Promise<Extension>>();
+
+function loadLanguageExtension(language: EditorLanguageId): Promise<Extension> {
+  const cached = languageExtensionCache.get(language);
+  if (cached) return cached;
+
+  let loader: Promise<Extension>;
   switch (language) {
     case 'python':
-      return python();
+      loader = import('@codemirror/lang-python').then((m) => m.python());
+      break;
     case 'javascript':
-      return javascript({ jsx: true });
+      loader = import('@codemirror/lang-javascript').then((m) => m.javascript({ jsx: true }));
+      break;
     case 'c':
     case 'cpp':
-      return cpp();
+      loader = import('@codemirror/lang-cpp').then((m) => m.cpp());
+      break;
     case 'java':
-      return java();
+      loader = import('@codemirror/lang-java').then((m) => m.java());
+      break;
     case 'sql':
-      return sql();
+      loader = import('@codemirror/lang-sql').then((m) => m.sql());
+      break;
     case 'html':
-      return html();
+      loader = import('@codemirror/lang-html').then((m) => m.html());
+      break;
     case 'css':
-      return css();
+      loader = import('@codemirror/lang-css').then((m) => m.css());
+      break;
     default:
-      return [];
+      loader = Promise.resolve([]);
+      break;
   }
+
+  languageExtensionCache.set(language, loader);
+  return loader;
 }
 
 function buildMidnightTheme(fontSize: number) {
@@ -151,7 +161,7 @@ export function CodeEditorPane({
         indentOnInput(),
         bracketMatching(),
         keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
-        langCompartment.current.of(resolveLanguageExtension(language)),
+        langCompartment.current.of([]),
         themeCompartment.current.of(
           theme === 'one-dark'
             ? oneDark
@@ -198,11 +208,17 @@ export function CodeEditorPane({
   }, [value]);
 
   useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    view.dispatch({
-      effects: langCompartment.current.reconfigure(resolveLanguageExtension(language)),
+    let active = true;
+    void loadLanguageExtension(language).then((ext) => {
+      const view = viewRef.current;
+      if (!active || !view) return;
+      view.dispatch({
+        effects: langCompartment.current.reconfigure(ext),
+      });
     });
+    return () => {
+      active = false;
+    };
   }, [language]);
 
   useEffect(() => {

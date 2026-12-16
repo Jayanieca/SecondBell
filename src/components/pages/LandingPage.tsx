@@ -304,7 +304,7 @@ export function LandingPage({ user }: LandingPageProps) {
       <section
         id="choose-your-path"
         aria-labelledby="choose-path-heading"
-        className="relative z-10 scroll-mt-20 py-20 sm:py-28"
+        className="sb-below-fold relative z-10 scroll-mt-20 py-20 sm:py-28"
       >
         {/* Subtle open atmospheric gradient to ensure crisp legibility over stars */}
         <div
@@ -365,9 +365,9 @@ export function LandingPage({ user }: LandingPageProps) {
                   {/* Ambient Portal Halo behind Illustration */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-10 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full opacity-45 blur-[42px] transition-opacity duration-300 group-hover:opacity-90"
+                    className="pointer-events-none absolute top-6 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full opacity-55 transition-opacity duration-300 group-hover:opacity-95"
                     style={{
-                      background: `radial-gradient(circle, ${portal.glowRgba} 0%, transparent 72%)`,
+                      background: `radial-gradient(circle, ${portal.glowRgba} 0%, transparent 68%)`,
                     }}
                   />
 
@@ -437,7 +437,7 @@ export function LandingPage({ user }: LandingPageProps) {
       <section
         id="about"
         aria-label="About SECOND BELL"
-        className="relative z-10 border-t border-[#A8B3CF]/12 bg-[#050915]/90 py-20 backdrop-blur-sm sm:py-24"
+        className="sb-below-fold relative z-10 border-t border-[#A8B3CF]/12 bg-[#050915]/90 py-20 backdrop-blur-sm sm:py-24"
       >
         <motion.div
           initial={reducedMotion ? false : { opacity: 0, y: 20 }}

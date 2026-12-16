@@ -1,3 +1,4 @@
+import { memo, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import type { VisualModeMeta } from '../../utils/visualModes';
 
@@ -6,6 +7,7 @@ interface AmbientEnvironmentProps {
   worldAccent?: string;
   worldSecondary?: string;
   reducedMotion: boolean;
+  lowPerformanceMode?: boolean;
 }
 
 const CONSTELLATION_NODES = [
@@ -22,16 +24,28 @@ const CONSTELLATION_NODES = [
   { cx: 1220, cy: 460, r: 1.9 },
 ];
 
-export function AmbientEnvironment({
+export const AmbientEnvironment = memo(function AmbientEnvironment({
   mode,
   worldAccent,
   worldSecondary,
   reducedMotion,
+  lowPerformanceMode = false,
 }: AmbientEnvironmentProps) {
+  const [tabHidden, setTabHidden] = useState(
+    () => typeof document !== 'undefined' && document.hidden
+  );
+
+  useEffect(() => {
+    const onVis = () => setTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   const primary = worldAccent ?? mode.accent;
   const secondary = worldSecondary ?? mode.secondaryAccent;
 
   const isQuietMode = mode.id === 'focus' || mode.id === 'developer' || mode.id === 'portfolio';
+  const pauseLoops = reducedMotion || lowPerformanceMode || isQuietMode || tabHidden;
 
   return (
     <div
@@ -54,37 +68,37 @@ export function AmbientEnvironment({
         />
       )}
 
-      {/* Primary atmospheric radial light */}
+      {/* Primary atmospheric radial light (soft multi-stop gradient avoids heavy GPU blur fill-rate) */}
       <motion.div
         animate={
-          reducedMotion || isQuietMode
+          pauseLoops
             ? { opacity: mode.ambientOpacity * 0.45 }
             : {
                 opacity: [mode.ambientOpacity * 0.45, mode.ambientOpacity * 0.65, mode.ambientOpacity * 0.45],
                 scale: [1, 1.06, 1],
               }
         }
-        transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute -top-[22%] left-[12%] h-[58vh] w-[58vw] rounded-full blur-[120px]"
+        transition={pauseLoops ? { duration: 0.2 } : { duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+        className="will-change-transform absolute -top-[28%] left-[6%] h-[72vh] w-[72vw] rounded-full"
         style={{
-          background: `radial-gradient(circle, ${primary}28 0%, transparent 68%)`,
+          background: `radial-gradient(circle, ${primary}22 0%, ${primary}12 34%, ${primary}05 60%, transparent 74%)`,
         }}
       />
 
       {/* Secondary horizon glow */}
       <motion.div
         animate={
-          reducedMotion || isQuietMode
+          pauseLoops
             ? { opacity: mode.ambientOpacity * 0.35 }
             : {
                 opacity: [mode.ambientOpacity * 0.3, mode.ambientOpacity * 0.5, mode.ambientOpacity * 0.3],
                 x: [0, -24, 0],
               }
         }
-        transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute -bottom-[18%] right-[6%] h-[52vh] w-[50vw] rounded-full blur-[130px]"
+        transition={pauseLoops ? { duration: 0.2 } : { duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+        className="will-change-transform absolute -bottom-[24%] right-[0%] h-[68vh] w-[66vw] rounded-full"
         style={{
-          background: `radial-gradient(circle, ${secondary}22 0%, transparent 70%)`,
+          background: `radial-gradient(circle, ${secondary}1E 0%, ${secondary}0E 36%, ${secondary}04 62%, transparent 76%)`,
         }}
       />
 
@@ -134,7 +148,7 @@ export function AmbientEnvironment({
               cy={node.cy}
               r={node.r}
               fill={idx % 3 === 0 ? primary : '#F8FAFC'}
-              className={!reducedMotion && idx % 2 === 0 ? 'sb-twinkle' : undefined}
+              className={!reducedMotion && !lowPerformanceMode && idx % 2 === 0 ? 'sb-twinkle' : undefined}
               style={{ animationDelay: `${idx * 0.4}s` }}
             />
           ))}
@@ -162,4 +176,5 @@ export function AmbientEnvironment({
       )}
     </div>
   );
-}
+});
+

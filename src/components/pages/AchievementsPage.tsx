@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Award, Star } from 'lucide-react';
 import { ACHIEVEMENTS } from '../../data/loadCurriculum';
 import type { AchievementCategory, AchievementRarity, UserProfile } from '../../types/curriculum';
@@ -39,16 +39,24 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
   const [selectedRarity, setSelectedRarity] = useState<'All' | AchievementRarity>('All');
   const [showUnlockedOnly, setShowUnlockedOnly] = useState(false);
 
-  const unlockedCount = ACHIEVEMENTS.filter((a) => a.isUnlocked(user)).length;
+  const unlockedIds = useMemo(
+    () => new Set(ACHIEVEMENTS.filter((a) => a.isUnlocked(user)).map((a) => a.id)),
+    [user]
+  );
+  const unlockedCount = unlockedIds.size;
   const favourites = user.favouriteAchievements ?? [];
 
-  const filteredAchievements = ACHIEVEMENTS.filter((ach) => {
-    const isUnlocked = ach.isUnlocked(user);
-    if (showUnlockedOnly && !isUnlocked) return false;
-    if (selectedCategory !== 'All' && ach.category !== selectedCategory) return false;
-    if (selectedRarity !== 'All' && ach.rarity !== selectedRarity) return false;
-    return true;
-  });
+  const filteredAchievements = useMemo(
+    () =>
+      ACHIEVEMENTS.filter((ach) => {
+        const isUnlocked = unlockedIds.has(ach.id);
+        if (showUnlockedOnly && !isUnlocked) return false;
+        if (selectedCategory !== 'All' && ach.category !== selectedCategory) return false;
+        if (selectedRarity !== 'All' && ach.rarity !== selectedRarity) return false;
+        return true;
+      }),
+    [unlockedIds, showUnlockedOnly, selectedCategory, selectedRarity]
+  );
 
   return (
     <div className="space-y-6 pb-12">

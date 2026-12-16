@@ -33,6 +33,36 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('src/data/curriculum.json')) {
+              return 'curriculum-data';
+            }
+            if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react-router')) {
+              return 'react-vendor';
+            }
+            if (id.includes('/node_modules/motion') || id.includes('/node_modules/framer-motion')) {
+              return 'motion-vendor';
+            }
+            if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) {
+              return 'firebase-vendor';
+            }
+            if (
+              id.includes('/node_modules/@codemirror/') &&
+              !id.includes('/node_modules/@codemirror/lang-')
+            ) {
+              return 'codemirror-vendor';
+            }
+            if (id.includes('/node_modules/lucide-react/')) {
+              return 'icons-vendor';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

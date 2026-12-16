@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,8 +11,12 @@ import {
 import { useLearningJourney } from '../../context/LearningJourneyContext';
 import type { Level, UserProfile } from '../../types/curriculum';
 import { CodeBlock } from './CodeBlock';
-import { InteractiveVisualiser } from './InteractiveVisualiser';
 import { Button } from '../ui/Button';
+import { InlinePaneFallback } from '../ui/LoadingSkeleton';
+
+const InteractiveVisualiser = lazy(() =>
+  import('./InteractiveVisualiser').then((m) => ({ default: m.InteractiveVisualiser }))
+);
 
 interface LearnTabProps {
   level: Level;
@@ -375,7 +379,9 @@ export function LearnTab({
               Experiment with parameters below to observe how values, states, and outputs
               behave in real time.
             </p>
-            <InteractiveVisualiser level={level} />
+            <Suspense fallback={<InlinePaneFallback label="Preparing interactive visualiser..." minHeight="260px" />}>
+              <InteractiveVisualiser level={level} />
+            </Suspense>
           </section>
         )}
 

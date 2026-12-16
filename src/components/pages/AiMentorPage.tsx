@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -68,7 +68,12 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
     toggleBookmarkMessage,
     updateLearningMemory,
     clearLearningMemory,
+    ensureNovaReady,
   } = useNova();
+
+  useEffect(() => {
+    ensureNovaReady();
+  }, [ensureNovaReady]);
 
   const [searchFilter, setSearchFilter] = useState('');
   const [question, setQuestion] = useState('');

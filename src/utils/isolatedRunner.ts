@@ -1,5 +1,4 @@
-import initSqlJs, { type Database } from 'sql.js';
-import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import type { Database, SqlJsStatic } from 'sql.js';
 import type { Level, TestCase } from '../types/curriculum';
 import type { EditorLanguageId } from '../components/arena/CodeEditorPane';
 
@@ -501,13 +500,18 @@ json.dumps({
 
 // ---------------- SQLITE IN-MEMORY ISOLATED RUNNER ----------------
 
-let sqlPromise: ReturnType<typeof initSqlJs> | null = null;
+let sqlPromise: Promise<SqlJsStatic> | null = null;
 
-async function getSqlEngine() {
+async function getSqlEngine(): Promise<SqlJsStatic> {
   if (!sqlPromise) {
-    sqlPromise = initSqlJs({
-      locateFile: () => sqlWasmUrl,
-    });
+    sqlPromise = Promise.all([
+      import('sql.js'),
+      import('sql.js/dist/sql-wasm.wasm?url'),
+    ]).then(([sqlMod, wasmMod]) =>
+      sqlMod.default({
+        locateFile: () => wasmMod.default,
+      })
+    );
   }
   return sqlPromise;
 }

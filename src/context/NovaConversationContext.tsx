@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -60,6 +61,7 @@ interface NovaContextValue {
   toggleBookmarkMessage: (messageId: string) => void;
   updateLearningMemory: (updates: Partial<NovaLearningMemory>) => void;
   clearLearningMemory: () => void;
+  ensureNovaReady: () => void;
 }
 
 const DEFAULT_MEMORY: NovaLearningMemory = {
@@ -101,14 +103,28 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
   });
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [novaActivated, setNovaActivated] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<NovaConnectionStatus>('connecting');
   const [statusMessage, setStatusMessage] = useState('Checking NOVA AI status...');
   const abortControllerRef = useRef<AbortController | null>(null);
+  const healthCheckedRef = useRef(false);
 
   const activeUid = user.uid;
 
-  // Check server Gemini availability transparently on mount
   useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  const ensureNovaReady = useCallback(() => {
+    setNovaActivated(true);
+  }, []);
+
+  // Check server Gemini availability lazily only after NOVA is opened or visited
+  useEffect(() => {
+    if (!novaActivated || healthCheckedRef.current) return;
+    healthCheckedRef.current = true;
     let cancelled = false;
     fetch('/api/health')
       .then((res) => res.json())
@@ -131,10 +147,11 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [novaActivated]);
 
-  // Restore cloud learning memory when authenticated, or guest memory when signed out
+  // Restore cloud learning memory when authenticated (only once NOVA is activated)
   useEffect(() => {
+    if (!novaActivated) return;
     let isCancelled = false;
 
     async function loadLearningMemory() {
@@ -183,10 +200,11 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     return () => {
       isCancelled = true;
     };
-  }, [activeUid, user.role]);
+  }, [novaActivated, activeUid, user.role]);
 
-  // 1. Initial Load of Conversations based on Auth State
+  // 1. Initial Load of Conversations based on Auth State (deferred until activated)
   useEffect(() => {
+    if (!novaActivated) return;
     let isCancelled = false;
 
     async function loadConversations() {
@@ -265,7 +283,7 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     return () => {
       isCancelled = true;
     };
-  }, [activeUid, user.role, user.last]);
+  }, [novaActivated, activeUid, user.role, user.last]);
 
   // 2. Load Messages when Active Conversation changes
   useEffect(() => {
@@ -642,30 +660,50 @@ export function NovaProvider({ user, children }: NovaProviderProps) {
     }
   }, [activeUid, user.role]);
 
-  return (
-    <NovaContext.Provider
-      value={{
-        conversations,
-        activeConversation,
-        activeConversationId,
-        messages,
-        learningMemory,
-        isGenerating,
-        connectionStatus,
-        statusMessage,
-        selectConversation,
-        createNewConversation,
-        deleteConversation,
-        renameConversation,
-        sendMessage,
-        stopGeneration,
-        retryLastMessage,
-        toggleBookmarkMessage,
-        updateLearningMemory,
-        clearLearningMemory,
-      }}
-    >
-      {children}
-    </NovaContext.Provider>
+  const value = useMemo<NovaContextValue>(
+    () => ({
+      conversations,
+      activeConversation,
+      activeConversationId,
+      messages,
+      learningMemory,
+      isGenerating,
+      connectionStatus,
+      statusMessage,
+      selectConversation,
+      createNewConversation,
+      deleteConversation,
+      renameConversation,
+      sendMessage,
+      stopGeneration,
+      retryLastMessage,
+      toggleBookmarkMessage,
+      updateLearningMemory,
+      clearLearningMemory,
+      ensureNovaReady,
+    }),
+    [
+      conversations,
+      activeConversation,
+      activeConversationId,
+      messages,
+      learningMemory,
+      isGenerating,
+      connectionStatus,
+      statusMessage,
+      selectConversation,
+      createNewConversation,
+      deleteConversation,
+      renameConversation,
+      sendMessage,
+      stopGeneration,
+      retryLastMessage,
+      toggleBookmarkMessage,
+      updateLearningMemory,
+      clearLearningMemory,
+      ensureNovaReady,
+    ]
   );
+
+  return <NovaContext.Provider value={value}>{children}</NovaContext.Provider>;
 }

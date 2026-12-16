@@ -48,3 +48,117 @@ export function EmptyState({
     </div>
   );
 }
+
+function resolveRouteLoadingContext(pathname: string, levelTitle?: string, worldName?: string): {
+  tag: string;
+  message: string;
+} {
+  if (pathname === '/worlds') {
+    return { tag: 'Skill Atlas', message: 'Entering Skill Worlds...' };
+  }
+  if (pathname.startsWith('/worlds/')) {
+    return {
+      tag: 'World Expedition',
+      message: worldName ? `Entering ${worldName}...` : 'Loading skill world terrain...',
+    };
+  }
+  if (pathname.startsWith('/quest/')) {
+    return {
+      tag: 'Learning Quest',
+      message: levelTitle ? `Loading ${levelTitle}...` : 'Preparing quest workspace...',
+    };
+  }
+  if (pathname.startsWith('/arena')) {
+    return {
+      tag: 'Coding Arena',
+      message: levelTitle ? `Preparing coding environment for ${levelTitle}...` : 'Preparing coding environment...',
+    };
+  }
+  if (pathname.startsWith('/boss')) {
+    return {
+      tag: 'Boss Challenge',
+      message: levelTitle ? `Preparing Boss Battle for ${levelTitle}...` : 'Opening Boss Challenge...',
+    };
+  }
+  if (pathname.startsWith('/assessment') || pathname.startsWith('/gaps')) {
+    return { tag: 'Diagnostic Engine', message: 'Preparing skill evaluation...' };
+  }
+  if (pathname.startsWith('/roadmap')) {
+    return { tag: 'Career Roadmap', message: 'Building your learning roadmap...' };
+  }
+  if (pathname.startsWith('/mentor')) {
+    return { tag: 'NOVA AI Mentor', message: 'Opening NOVA study companion...' };
+  }
+  if (pathname.startsWith('/projects')) {
+    return { tag: 'Project Arena', message: 'Loading capstone workbench...' };
+  }
+  if (pathname.startsWith('/character')) {
+    return { tag: 'Character Studio', message: 'Opening Character Studio...' };
+  }
+  if (pathname.startsWith('/dashboard') || pathname.startsWith('/passport') || pathname.startsWith('/achievements')) {
+    return { tag: 'Explorer Record', message: 'Restoring your progress...' };
+  }
+  return { tag: 'SECOND BELL', message: 'Preparing your journey...' };
+}
+
+export function RouteLoadingFallback({
+  pathname,
+  levelTitle,
+  worldName,
+}: {
+  pathname: string;
+  levelTitle?: string;
+  worldName?: string;
+}) {
+  const ctx = resolveRouteLoadingContext(pathname, levelTitle, worldName);
+
+  return (
+    <div
+      className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6"
+      role="status"
+      aria-live="polite"
+      aria-label={ctx.message}
+    >
+      <div className="sb-card relative overflow-hidden border-[#22D3EE]/25 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
+              <span className="h-2 w-2 rounded-full bg-[#64F4C3] animate-pulse" />
+              <span>{ctx.tag}</span>
+            </div>
+            <p className="m-0 font-[family-name:var(--font-display)] text-lg font-bold text-[#F8FAFC] sm:text-xl">
+              {ctx.message}
+            </p>
+          </div>
+          <div className="h-9 w-28 animate-pulse rounded-xl bg-[#17223B]" />
+        </div>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <LoadingSkeleton lines={3} />
+        <LoadingSkeleton lines={3} />
+      </div>
+    </div>
+  );
+}
+
+export function InlinePaneFallback({
+  label = 'Loading interactive module...',
+  minHeight = '220px',
+}: {
+  label?: string;
+  minHeight?: string;
+}) {
+  return (
+    <div
+      className="sb-surface flex flex-col items-center justify-center gap-3 border border-[#A8B3CF]/15 p-6 text-center"
+      style={{ minHeight }}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="h-2.5 w-2.5 rounded-full bg-[#22D3EE] animate-pulse" />
+      <span className="font-mono text-xs text-[#A8B3CF]">{label}</span>
+    </div>
+  );
+}
+

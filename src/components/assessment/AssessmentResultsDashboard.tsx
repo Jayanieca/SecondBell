@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -32,7 +32,11 @@ import {
 } from '../../utils/skillEvaluation';
 import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
 import { Button } from '../ui/Button';
-import { SkillRadarChart } from './SkillRadarChart';
+import { InlinePaneFallback } from '../ui/LoadingSkeleton';
+
+const SkillRadarChart = lazy(() =>
+  import('./SkillRadarChart').then((m) => ({ default: m.SkillRadarChart }))
+);
 
 interface AssessmentResultsDashboardProps {
   user: UserProfile;
@@ -160,7 +164,9 @@ export function AssessmentResultsDashboard({
             </div>
           </div>
 
-          <SkillRadarChart evaluations={evaluations} />
+          <Suspense fallback={<InlinePaneFallback label="Rendering competency radar..." minHeight="300px" />}>
+            <SkillRadarChart evaluations={evaluations} />
+          </Suspense>
         </section>
 
         <section className="sb-card flex flex-col justify-between space-y-5 p-6">

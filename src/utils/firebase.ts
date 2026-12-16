@@ -101,8 +101,6 @@ export async function testFirestoreConnection(): Promise<'connected' | 'offline'
   }
 }
 
-void testFirestoreConnection();
-
 export {
   signInWithPopup,
   signInWithEmailAndPassword,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isLevelCompleted,
   levels,
@@ -819,6 +819,14 @@ export function useUserProfile() {
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (cloudDebounceRef.current) {
+        window.clearTimeout(cloudDebounceRef.current);
+      }
+    };
+  }, []);
+
   const syncToCloud = useCallback((profile: UserProfile) => {
     if (!profile.uid) return;
     if (cloudDebounceRef.current) {
@@ -840,7 +848,7 @@ export function useUserProfile() {
         console.warn('Debounced cloud save error:', err);
         setCloudSyncStatus('offline');
       }
-    }, 800);
+    }, 1200);
   }, []);
 
   const persist = useCallback(
@@ -878,6 +886,7 @@ export function useUserProfile() {
     (updater: UserProfile | ((prev: UserProfile) => UserProfile)) => {
       setUser((prev) => {
         const rawNext = typeof updater === 'function' ? updater(prev) : updater;
+        if (rawNext === prev) return prev;
         const unlocked = computeWardrobeUnlocks(rawNext);
         const equippedWardrobeId =
           rawNext.equippedWardrobeId && unlocked.includes(rawNext.equippedWardrobeId)
@@ -1414,47 +1423,92 @@ export function useUserProfile() {
     [updateUser]
   );
 
-  return {
-    user,
-    memoryOnly,
-    updateUser,
-    recordQuizScore,
-    togglePracticeExercise,
-    markPracticePassed,
-    saveArenaSubmission,
-    toggleBossCleared,
-    recordDiagnostic,
-    saveStudentBackground,
-    saveDiagnosticDraft,
-    submitDiagnosticAttempt,
-    saveProjectDraft,
-    setLastVisitedLesson,
-    updateReadingProgress,
-    toggleBookmark,
-    savePersonalNote,
-    setLastSection,
-    setLearningFontSize,
-    markDemoCleared,
-    resetProgress,
-    importProfile,
-    updateRoadmapConfig,
-    updateLevelHourEstimate,
-    resetLevelHourEstimates,
-    saveProjectWorkspace,
-    toggleSavedIdea,
-    setProjectShowcasePublic,
-    toggleFavouriteAchievement,
-    updateMapState,
-    updateOnboardingState,
-    saveQuizDraft,
-    clearQuizDraft,
-    saveArenaDraft,
-    incrementArenaFailure,
-    setLearningSectionProgress,
-    dismissNovaTip,
-    setInterfaceModeOverride,
-    cloudSyncStatus,
-    lastSyncedAt,
-    logout,
-  };
+  return useMemo(
+    () => ({
+      user,
+      memoryOnly,
+      updateUser,
+      recordQuizScore,
+      togglePracticeExercise,
+      markPracticePassed,
+      saveArenaSubmission,
+      toggleBossCleared,
+      recordDiagnostic,
+      saveStudentBackground,
+      saveDiagnosticDraft,
+      submitDiagnosticAttempt,
+      saveProjectDraft,
+      setLastVisitedLesson,
+      updateReadingProgress,
+      toggleBookmark,
+      savePersonalNote,
+      setLastSection,
+      setLearningFontSize,
+      markDemoCleared,
+      resetProgress,
+      importProfile,
+      updateRoadmapConfig,
+      updateLevelHourEstimate,
+      resetLevelHourEstimates,
+      saveProjectWorkspace,
+      toggleSavedIdea,
+      setProjectShowcasePublic,
+      toggleFavouriteAchievement,
+      updateMapState,
+      updateOnboardingState,
+      saveQuizDraft,
+      clearQuizDraft,
+      saveArenaDraft,
+      incrementArenaFailure,
+      setLearningSectionProgress,
+      dismissNovaTip,
+      setInterfaceModeOverride,
+      cloudSyncStatus,
+      lastSyncedAt,
+      logout,
+    }),
+    [
+      user,
+      memoryOnly,
+      updateUser,
+      recordQuizScore,
+      togglePracticeExercise,
+      markPracticePassed,
+      saveArenaSubmission,
+      toggleBossCleared,
+      recordDiagnostic,
+      saveStudentBackground,
+      saveDiagnosticDraft,
+      submitDiagnosticAttempt,
+      saveProjectDraft,
+      setLastVisitedLesson,
+      updateReadingProgress,
+      toggleBookmark,
+      savePersonalNote,
+      setLastSection,
+      setLearningFontSize,
+      markDemoCleared,
+      resetProgress,
+      importProfile,
+      updateRoadmapConfig,
+      updateLevelHourEstimate,
+      resetLevelHourEstimates,
+      saveProjectWorkspace,
+      toggleSavedIdea,
+      setProjectShowcasePublic,
+      toggleFavouriteAchievement,
+      updateMapState,
+      updateOnboardingState,
+      saveQuizDraft,
+      clearQuizDraft,
+      saveArenaDraft,
+      incrementArenaFailure,
+      setLearningSectionProgress,
+      dismissNovaTip,
+      setInterfaceModeOverride,
+      cloudSyncStatus,
+      lastSyncedAt,
+      logout,
+    ]
+  );
 }

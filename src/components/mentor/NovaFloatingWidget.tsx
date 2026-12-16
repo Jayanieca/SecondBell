@@ -62,11 +62,10 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
     sendMessage,
     isGenerating,
     stopGeneration,
-    retryLastMessage,
     toggleBookmarkMessage,
     connectionStatus,
-    statusMessage,
     createNewConversation,
+    ensureNovaReady,
   } = useNova();
 
   // Resolve current context level if viewing a quest or arena
@@ -89,9 +88,10 @@ export function NovaFloatingWidget({ user }: NovaFloatingWidgetProps) {
 
   useEffect(() => {
     if (isOpen) {
+      ensureNovaReady();
       chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen, isGenerating]);
+  }, [messages, isOpen, isGenerating, ensureNovaReady]);
 
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();

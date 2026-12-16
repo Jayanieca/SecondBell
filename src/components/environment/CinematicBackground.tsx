@@ -83,7 +83,7 @@ export function CinematicBackground({
   const fallbackScroll = useMotionValue(0);
   const activeScroll = scrollYProgress ?? fallbackScroll;
 
-  const reducedMotion = user.preferences.reducedMotion;
+  const reducedMotion = Boolean(user.preferences.reducedMotion || user.preferences.lowPerformanceMode);
   const disableDynamicMotion = reducedMotion || envCaps.isLowPower;
 
   const scrollBgShift = useTransform(activeScroll, [0, 1], ['0%', '6%']);
@@ -147,9 +147,12 @@ export function CinematicBackground({
       }));
     };
 
+    let containerRect = container.getBoundingClientRect();
+
     const resizeCanvases = () => {
       width = container.clientWidth || window.innerWidth;
       height = container.clientHeight || window.innerHeight;
+      containerRect = container.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, envCaps.isMobileWidth ? 1.5 : 2);
 
       starCanvas.width = Math.floor(width * dpr);
@@ -201,14 +204,13 @@ export function CinematicBackground({
     const mouseCurrent = { x: 0, y: 0 };
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (envCaps.isTouch || e.pointerType === 'touch') return;
-      const rect = container.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+      if (envCaps.isTouch || e.pointerType === 'touch' || isPaused) return;
+      const nx = ((e.clientX - containerRect.left) / Math.max(1, containerRect.width) - 0.5) * 2;
+      const ny = ((e.clientY - containerRect.top) / Math.max(1, containerRect.height) - 0.5) * 2;
       mouseTarget.x = Math.max(-1, Math.min(1, nx));
       mouseTarget.y = Math.max(-1, Math.min(1, ny));
-      mouseTarget.px = e.clientX - rect.left;
-      mouseTarget.py = e.clientY - rect.top;
+      mouseTarget.px = e.clientX - containerRect.left;
+      mouseTarget.py = e.clientY - containerRect.top;
       mouseTarget.active = true;
     };
 
@@ -228,18 +230,31 @@ export function CinematicBackground({
     let lastTime = performance.now();
     let shootingTimer = 1800;
 
+    const scheduleNextFrame = () => {
+      if (!isPaused && rafId === 0) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
     const handleVisibility = () => {
       isPaused = document.hidden;
-      if (!isPaused) {
+      if (isPaused) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
         lastTime = performance.now();
+        scheduleNextFrame();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('resize', resizeCanvases, { passive: true });
 
     const tick = (now: number) => {
-      rafId = window.requestAnimationFrame(tick);
+      rafId = 0;
       if (isPaused) return;
+      rafId = window.requestAnimationFrame(tick);
 
       const dt = Math.min(48, now - lastTime);
       lastTime = now;
@@ -372,10 +387,12 @@ export function CinematicBackground({
       }
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    scheduleNextFrame();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('resize', resizeCanvases);
       if (!envCaps.isTouch) {

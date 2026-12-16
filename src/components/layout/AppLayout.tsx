@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useLearningJourney } from '../../context/LearningJourneyContext';
@@ -32,6 +32,18 @@ export function AppLayout({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const location = useLocation();
   const { celebrating } = useLearningJourney();
+
+  useEffect(() => {
+    const syncVisibility = () => {
+      document.documentElement.classList.toggle('sb-tab-hidden', document.hidden);
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility);
+      document.documentElement.classList.remove('sb-tab-hidden');
+    };
+  }, []);
 
   const visual = resolveVisualMode(location.pathname, {
     override: user.preferences.interfaceModeOverride ?? 'auto',
@@ -71,6 +83,7 @@ export function AppLayout({
   return (
     <div
       data-visual-mode={visual.mode.id}
+      data-low-perf={user.preferences.lowPerformanceMode ? 'true' : undefined}
       className="relative flex min-h-screen flex-col text-[#F8FAFC]"
     >
       {!isLanding && (
@@ -79,6 +92,7 @@ export function AppLayout({
           worldAccent={visual.worldAccent}
           worldSecondary={visual.worldSecondary}
           reducedMotion={user.preferences.reducedMotion}
+          lowPerformanceMode={user.preferences.lowPerformanceMode}
         />
       )}
 
@@ -140,9 +154,16 @@ export function AppLayout({
             <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-16 lg:pb-0">
               <motion.div
                 key={location.pathname}
-                initial={user.preferences.reducedMotion ? false : { opacity: 0, y: 10 }}
+                initial={
+                  user.preferences.reducedMotion || user.preferences.lowPerformanceMode
+                    ? false
+                    : { opacity: 0, y: 10 }
+                }
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+                transition={{
+                  duration: user.preferences.lowPerformanceMode ? 0.08 : 0.24,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
               >
                 {children}
               </motion.div>

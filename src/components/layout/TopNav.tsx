@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -6,8 +6,6 @@ import {
   Menu,
   Minimize2,
   Search,
-  ShieldCheck,
-  Sparkles,
   UserCheck,
   Volume2,
   VolumeX,
@@ -22,12 +20,15 @@ import { getEarnedXp, getPlayerRank } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import { useSoundEngine } from '../../utils/soundEngine';
 import { BellLogo } from '../artwork/BellLogo';
-import { GlobalSearchModal } from '../common/GlobalSearchModal';
 import { NotificationDrawer } from '../common/NotificationDrawer';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
-import { Button } from '../ui/Button';
-import { Modal } from '../ui/Modal';
-import { AuthModal } from '../auth/AuthModal';
+
+const GlobalSearchModal = lazy(() =>
+  import('../common/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
+);
+const AuthModal = lazy(() =>
+  import('../auth/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
 
 interface TopNavProps {
   user: UserProfile;
@@ -76,12 +77,25 @@ export function TopNav({
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 24);
+      const next = window.scrollY > 24;
+      setScrolled((prev) => (prev === next ? prev : next));
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (isLanding) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchModalOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isLanding]);
 
   const headerClasses = isLanding
     ? scrolled
@@ -341,18 +355,30 @@ export function TopNav({
         </div>
       </header>
 
-      <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} user={user} />
+      {searchModalOpen && (
+        <Suspense fallback={null}>
+          <GlobalSearchModal
+            isOpen={searchModalOpen}
+            onClose={() => setSearchModalOpen(false)}
+            user={user}
+          />
+        </Suspense>
+      )}
 
-      <AuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={() => {
-          setAuthModalOpen(false);
-          window.location.reload();
-        }}
-        onContinueAsGuest={() => setAuthModalOpen(false)}
-        localGuestProfile={user}
-      />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            open={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
+            onSuccess={() => {
+              setAuthModalOpen(false);
+              window.location.reload();
+            }}
+            onContinueAsGuest={() => setAuthModalOpen(false)}
+            localGuestProfile={user}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

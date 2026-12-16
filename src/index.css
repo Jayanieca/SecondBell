@@ -540,3 +540,25 @@
   animation: sb-holo-pulse 2.2s ease-in-out infinite;
 }
 
+.sb-tab-hidden *,
+.sb-tab-hidden *::before,
+.sb-tab-hidden *::after,
+[data-low-perf="true"] .sb-twinkle,
+[data-low-perf="true"] .sb-aurora-drift,
+[data-low-perf="true"] .sb-cloud-drift,
+[data-low-perf="true"] .sb-float-slow,
+[data-low-perf="true"] .sb-float-mid,
+[data-low-perf="true"] .sb-wind-sway,
+[data-low-perf="true"] .sb-cloak-flutter,
+[data-low-perf="true"] .sb-banner-wave,
+[data-low-perf="true"] .sb-water-shimmer,
+[data-low-perf="true"] .sb-path-flow,
+[data-low-perf="true"] .sb-waterfall-flow,
+[data-low-perf="true"] .sb-gear-spin {
+  animation-play-state: paused !important;
+}
+
+.sb-below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}

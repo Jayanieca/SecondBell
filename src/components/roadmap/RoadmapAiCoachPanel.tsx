@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Bot, RefreshCw, ShieldCheck } from 'lucide-react';
 import { levelsById } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
@@ -35,8 +35,26 @@ export function RoadmapAiCoachPanel({
   const [adviceIsLive, setAdviceIsLive] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [unconfigured, setUnconfigured] = useState(false);
+  const cacheRef = useRef<
+    Map<string, { advice: AiAdvicePayload; live: boolean; configured: boolean }>
+  >(new Map());
 
-  const requestCoaching = async (customPrompt?: string) => {
+  const requestCoaching = async (customPrompt?: string, forceRefresh = false) => {
+    const completedIds = plan.completedNodes.map((n) => n.level.id);
+    const currentQuestId = plan.currentRecommendedQuest?.level.id ?? '';
+    const cacheKey = `${plan.role}|${completedIds.join(',')}|${currentQuestId}|${user.roadmapConfig.focusPreference}|${(customPrompt ?? '').trim()}`;
+
+    if (!forceRefresh) {
+      const cached = cacheRef.current.get(cacheKey);
+      if (cached) {
+        setAdvice(cached.advice);
+        setAdviceIsLive(cached.live);
+        setUnconfigured(!cached.configured);
+        setErrorMsg(null);
+        return;
+      }
+    }
+
     setLoading(true);
     setErrorMsg(null);
     setUnconfigured(false);
@@ -91,6 +109,11 @@ export function RoadmapAiCoachPanel({
         data.configured !== false &&
         !data.model?.includes('fallback') &&
         !data.model?.includes('synthesized');
+      cacheRef.current.set(cacheKey, {
+        advice: data.advice,
+        live: isLiveResponse,
+        configured: data.configured !== false,
+      });
       setUnconfigured(data.configured === false);
       setAdviceIsLive(isLiveResponse);
       setAdvice(data.advice);

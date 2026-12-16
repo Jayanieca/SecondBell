@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -33,17 +33,23 @@ import type { LevelTabId, PracticalSubmission, UserProfile } from '../../types/c
 import { resolveQuestEntryTab } from '../../utils/journeyEngine';
 import { WorldLandscape } from '../artwork/WorldLandscape';
 import { ContinueAdventureButton } from '../journey/ContinueAdventureButton';
-import { BossBattleTab } from '../learn/BossBattleTab';
 import { KnowledgeQuestTab } from '../learn/KnowledgeQuestTab';
 import { LearnTab } from '../learn/LearnTab';
 import { OverviewTab } from '../learn/OverviewTab';
-import { PracticeArenaTab } from '../learn/PracticeArenaTab';
 import { ResourcesTab } from '../learn/ResourcesTab';
 import { ContextualNovaTip } from '../mentor/ContextualNovaTip';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
 import { XpBar } from '../rpg/XpBar';
 import { Button } from '../ui/Button';
+import { InlinePaneFallback } from '../ui/LoadingSkeleton';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
+
+const PracticeArenaTab = lazy(() =>
+  import('../learn/PracticeArenaTab').then((m) => ({ default: m.PracticeArenaTab }))
+);
+const BossBattleTab = lazy(() =>
+  import('../learn/BossBattleTab').then((m) => ({ default: m.BossBattleTab }))
+);
 
 interface LearningQuestPageProps {
   user: UserProfile;
@@ -493,24 +499,28 @@ export function LearningQuestPage({
             )}
 
             {activeTab === 'practice' && (
-              <PracticeArenaTab
-                level={level}
-                user={user}
-                onTogglePractice={onTogglePractice}
-                onMarkPracticePassed={onMarkPracticePassed}
-                onSaveSubmission={onSaveSubmission}
-                onMarkDemoCleared={onMarkDemoCleared}
-                onProceedToBoss={() => setActiveTab('boss')}
-              />
+              <Suspense fallback={<InlinePaneFallback label="Preparing coding environment..." minHeight="360px" />}>
+                <PracticeArenaTab
+                  level={level}
+                  user={user}
+                  onTogglePractice={onTogglePractice}
+                  onMarkPracticePassed={onMarkPracticePassed}
+                  onSaveSubmission={onSaveSubmission}
+                  onMarkDemoCleared={onMarkDemoCleared}
+                  onProceedToBoss={() => setActiveTab('boss')}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'boss' && (
-              <BossBattleTab
-                level={level}
-                user={user}
-                onToggleBossCleared={onToggleBossCleared}
-                onSaveSubmission={onSaveSubmission}
-              />
+              <Suspense fallback={<InlinePaneFallback label="Opening Boss Challenge arena..." minHeight="360px" />}>
+                <BossBattleTab
+                  level={level}
+                  user={user}
+                  onToggleBossCleared={onToggleBossCleared}
+                  onSaveSubmission={onSaveSubmission}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'resources' && <ResourcesTab level={level} />}

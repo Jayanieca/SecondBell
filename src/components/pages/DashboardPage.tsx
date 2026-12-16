@@ -42,16 +42,21 @@ export function DashboardPage({ user }: DashboardPageProps) {
   // Active Level / Last Visited
   const lastId = Object.hasOwn(levelsById, user.last) ? user.last : 'P1';
   const lastLevel = levelsById[lastId] ?? levels[0];
-  const nextEligibleId = getNextEligibleQuest(user);
-  const nextLevel = levelsById[nextEligibleId] ?? levels[0];
-
-  const earnedXp = getEarnedXp(user);
-  const rank = getPlayerRank(earnedXp);
-  const passedQuizCount = getPassedQuizCount(user.scores);
-  const route = getRoute(user.role);
-
-  const routeClearedCount = route.sequence.filter((id) => isLevelCompleted(id, user)).length;
-  const verifiedLevelsCount = levels.filter((l) => isLevelCompleted(l.id, user)).length;
+  const { nextLevel, earnedXp, rank, passedQuizCount, route, routeClearedCount, verifiedLevelsCount } =
+    useMemo(() => {
+      const eligibleId = getNextEligibleQuest(user);
+      const earned = getEarnedXp(user);
+      const userRoute = getRoute(user.role);
+      return {
+        nextLevel: levelsById[eligibleId] ?? levels[0],
+        earnedXp: earned,
+        rank: getPlayerRank(earned),
+        passedQuizCount: getPassedQuizCount(user.scores),
+        route: userRoute,
+        routeClearedCount: userRoute.sequence.filter((id) => isLevelCompleted(id, user)).length,
+        verifiedLevelsCount: levels.filter((l) => isLevelCompleted(l.id, user)).length,
+      };
+    }, [user]);
 
   // Coding problems solved
   const solvedExercisesCount = useMemo(() => {
