@@ -459,9 +459,9 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
 
         <header className="relative z-20 flex items-center justify-between px-5 py-4 sm:px-8">
           <div className="flex items-center gap-2.5">
-            <BellLogo className="h-8 w-8" />
-            <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-wider">
-              SECOND <span className="text-[#64F4C3]">BELL</span>
+            <BellLogo className="h-8 w-8" animated reducedMotion={reducedMotion} />
+            <span className="font-[family-name:var(--font-brand)] text-base font-bold tracking-[0.08em] text-[#F5F3EC]">
+              SECOND <span className="text-[#E9B95F]">BELL</span>
             </span>
           </div>
           <button
@@ -604,10 +604,10 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
             <div className="flex items-center gap-2">
               <BellLogo className="h-7 w-7 shrink-0" />
               <div>
-                <div className="font-[family-name:var(--font-display)] text-sm font-bold tracking-wider text-[#F8FAFC] whitespace-nowrap">
-                  SECOND <span className="text-[#64F4C3]">BELL</span>
+                <div className="font-[family-name:var(--font-brand)] text-sm font-bold tracking-[0.08em] text-[#F5F3EC] whitespace-nowrap">
+                  SECOND <span className="text-[#E9B95F]">BELL</span>
                 </div>
-                <div className="hidden text-[11px] text-[#A8B3CF] sm:block">
+                <div className="hidden text-[11px] text-[#A7B0C4] sm:block">
                   Character Studio
                 </div>
               </div>

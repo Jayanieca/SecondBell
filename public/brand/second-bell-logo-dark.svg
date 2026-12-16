@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" fill="none" role="img" aria-label="SECOND BELL dark background logo">
+  <defs>
+    <linearGradient id="sb-dark-shield" x1="8" y1="8" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#252B52" />
+      <stop offset="1" stop-color="#0B1020" />
+    </linearGradient>
+    <linearGradient id="sb-dark-gold" x1="16" y1="12" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F7DA96" />
+      <stop offset="0.5" stop-color="#E9B95F" />
+      <stop offset="1" stop-color="#C88D2E" />
+    </linearGradient>
+    <linearGradient id="sb-dark-teal" x1="22" y1="24" x2="46" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7AF2E2" />
+      <stop offset="1" stop-color="#48D6C5" />
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(4 4)">
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#sb-dark-shield)" stroke="url(#sb-dark-gold)" stroke-opacity="0.55" stroke-width="1.6" />
+    <path d="M15 47V28C15 17.8 22.6 10.5 32 10.5C41.4 10.5 49 17.8 49 28V47" stroke="#48D6C5" stroke-opacity="0.38" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="3 3" />
+    <path d="M10.5 34H15.5L18 31.5" stroke="#48D6C5" stroke-opacity="0.8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="9.8" cy="34" r="1.4" fill="#48D6C5" />
+    <path d="M53.5 34H48.5L46 31.5" stroke="#48D6C5" stroke-opacity="0.8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="54.2" cy="34" r="1.4" fill="#48D6C5" />
+    <path d="M32 7.5L33.5 11.2L32 14.5L30.5 11.2L32 7.5Z" fill="#E9B95F" />
+    <circle cx="32" cy="15.5" r="2" fill="#0B1020" stroke="url(#sb-dark-gold)" stroke-width="1.6" />
+    <path d="M16.5 44.5L21 36.8V27.5C21 21.1 25.9 16.5 32 16.5C38.1 16.5 43 21.1 43 27.5V36.8L47.5 44.5H16.5Z" fill="#0D142B" stroke="url(#sb-dark-gold)" stroke-width="2.5" stroke-linejoin="round" />
+    <path d="M24.8 28.5C24.8 24.4 27.6 21.6 31.4 21.1" stroke="#F5F3EC" stroke-opacity="0.56" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M25.5 41H30.5V36.8H34.5V32.6H38.5" stroke="url(#sb-dark-teal)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="38.5" cy="28.2" r="2" fill="#E9B95F" />
+    <path d="M27.4 49.5C28.8 52.2 35.2 52.2 36.6 49.5" stroke="url(#sb-dark-teal)" stroke-width="2.4" stroke-linecap="round" />
+    <circle cx="32" cy="48.2" r="2.2" fill="#E9B95F" />
+  </g>
+
+  <text x="82" y="39" fill="#F5F3EC" font-family="Cinzel, Georgia, serif" font-size="25" font-weight="700" letter-spacing="2.2">SECOND <tspan fill="#E9B95F">BELL</tspan></text>
+  <line x1="82" y1="47.5" x2="220" y2="47.5" stroke="#48D6C5" stroke-opacity="0.5" stroke-width="1.2" />
+  <text x="82" y="59" fill="#A7B0C4" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="9.5" font-weight="600" letter-spacing="1.6">LEVEL UP THROUGH SKILLS</text>
+</svg>

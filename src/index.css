@@ -1,19 +1,62 @@
 @import "tailwindcss";
 
 @theme {
+  --font-brand: "Cinzel", "Outfit", Georgia, serif;
   --font-display: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
 
   --color-midnight: #060a14;
-  --color-navy: #0e1628;
+  --color-navy: #0b1020;
+  --color-indigo: #252b52;
   --color-surface: #152038;
   --color-violet: #8b5cf6;
   --color-cyan: #22d3ee;
+  --color-teal: #48d6c5;
   --color-mint: #64f4c3;
-  --color-gold: #fbbf24;
+  --color-gold: #e9b95f;
+  --color-ivory: #f5f3ec;
   --color-ink: #f8fafc;
-  --color-muted: #a8b3cf;
+  --color-muted: #a7b0c4;
+}
+
+:root {
+  /* Core Brand Palette */
+  --sb-midnight-navy: #0b1020;
+  --sb-deep-indigo: #252b52;
+  --sb-antique-gold: #e9b95f;
+  --sb-luminous-teal: #48d6c5;
+  --sb-soft-ivory: #f5f3ec;
+  --sb-muted-text: #a7b0c4;
+
+  /* Semantic Surface & Action Tokens */
+  --sb-bg-canvas: #060a14;
+  --sb-bg-surface: rgba(13, 21, 38, 0.88);
+  --sb-bg-elevated: rgba(21, 32, 56, 0.78);
+  --sb-border-subtle: rgba(167, 176, 196, 0.16);
+  --sb-border-gold: rgba(233, 185, 95, 0.34);
+  --sb-focus-ring: #48d6c5;
+  --sb-action-primary: #64f4c3;
+  --sb-action-secondary: #22d3ee;
+
+  /* Semantic Status & Gamification Tokens */
+  --sb-status-success: #48d6c5;
+  --sb-status-warning: #e9b95f;
+  --sb-status-error: #fb7185;
+  --sb-status-locked: #64748b;
+  --sb-status-completed: #64f4c3;
+  --sb-xp-accent: #e9b95f;
+  --sb-achievement-accent: #8b5cf6;
+
+  /* Responsive Typography Scale */
+  --text-display: clamp(2.25rem, 4.8vw, 4.35rem);
+  --text-page: clamp(1.75rem, 3vw, 2.5rem);
+  --text-section: clamp(1.25rem, 2.2vw, 1.75rem);
+  --text-subheading: clamp(1.05rem, 1.4vw, 1.25rem);
+  --text-body: 0.9375rem;
+  --text-supporting: 0.8125rem;
+  --text-label: 0.75rem;
+  --text-code: 0.875rem;
 }
 
 @layer base {
@@ -589,3 +632,96 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 640px;
 }
+
+/* Signature Brand Emblem Animations (~1.2s lightweight vector choreography) */
+@keyframes sb-signature-draw {
+  0% {
+    stroke-dasharray: 140;
+    stroke-dashoffset: 140;
+    opacity: 0.4;
+  }
+  100% {
+    stroke-dasharray: 140;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sb-signature-stairs {
+  0% {
+    stroke-dasharray: 42;
+    stroke-dashoffset: 42;
+    opacity: 0.2;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dasharray: 42;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sb-signature-chime {
+  0% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-4.5deg);
+  }
+  55% {
+    transform: rotate(3.2deg);
+  }
+  80% {
+    transform: rotate(-1.2deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sb-signature-ripple {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+@keyframes sb-signature-wordmark {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sb-signature-draw {
+  animation: sb-signature-draw 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sb-signature-stairs {
+  animation: sb-signature-stairs 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+.sb-signature-bell-swing {
+  transform-origin: 32px 14px;
+  animation: sb-signature-chime 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.25s 1;
+}
+
+.sb-signature-ripple {
+  transform-origin: 32px 32px;
+  animation: sb-signature-ripple 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.22s 1 forwards;
+}
+
+.sb-signature-wordmark {
+  animation: sb-signature-wordmark 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+}
+

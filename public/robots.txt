@@ -1,0 +1,25 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /how-it-works
+Allow: /worlds
+Allow: /privacy
+Allow: /terms
+Allow: /accessibility
+
+Disallow: /dashboard
+Disallow: /character
+Disallow: /assessment
+Disallow: /gaps
+Disallow: /roadmap
+Disallow: /mentor
+Disallow: /projects
+Disallow: /passport
+Disallow: /achievements
+Disallow: /settings
+Disallow: /reviewer
+Disallow: /quest
+Disallow: /arena
+Disallow: /boss
+
+Sitemap: /sitemap.xml

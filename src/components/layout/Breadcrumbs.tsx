@@ -26,6 +26,9 @@ function resolveBreadcrumbs(pathname: string): Crumb[] | null {
     pathname === '/worlds' ||
     pathname === '/about' ||
     pathname === '/how-it-works' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/accessibility' ||
     pathname.startsWith('/character')
   ) {
     return null;

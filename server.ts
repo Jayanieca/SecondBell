@@ -75,9 +75,88 @@ try {
   curriculumCache = null;
 }
 
+const PUBLIC_SITEMAP_ROUTES = [
+  { path: '/', changefreq: 'weekly', priority: '1.0' },
+  { path: '/about', changefreq: 'monthly', priority: '0.8' },
+  { path: '/how-it-works', changefreq: 'monthly', priority: '0.8' },
+  { path: '/worlds', changefreq: 'weekly', priority: '0.9' },
+  { path: '/worlds/0', changefreq: 'monthly', priority: '0.7' },
+  { path: '/worlds/1', changefreq: 'monthly', priority: '0.7' },
+  { path: '/worlds/2', changefreq: 'monthly', priority: '0.7' },
+  { path: '/worlds/3', changefreq: 'monthly', priority: '0.7' },
+  { path: '/worlds/4', changefreq: 'monthly', priority: '0.7' },
+  { path: '/worlds/5', changefreq: 'monthly', priority: '0.7' },
+  { path: '/privacy', changefreq: 'monthly', priority: '0.5' },
+  { path: '/terms', changefreq: 'monthly', priority: '0.5' },
+  { path: '/accessibility', changefreq: 'monthly', priority: '0.5' },
+];
+
+const PRIVATE_ROBOTS_PREFIXES = [
+  '/dashboard',
+  '/character',
+  '/assessment',
+  '/gaps',
+  '/roadmap',
+  '/mentor',
+  '/projects',
+  '/passport',
+  '/achievements',
+  '/settings',
+  '/reviewer',
+  '/quest',
+  '/arena',
+  '/boss',
+];
+
+function resolveSiteOrigin(req: express.Request): string {
+  const configured = (process.env.VITE_SITE_URL || process.env.APP_URL || '').trim();
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const proto =
+    typeof forwardedProto === 'string' && forwardedProto.length > 0
+      ? forwardedProto.split(',')[0].trim()
+      : req.protocol || 'https';
+  const host = req.get('host');
+  return host ? `${proto}://${host}` : '';
+}
+
 async function startServer() {
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '64kb' }));
+
+  app.get('/robots.txt', (req, res) => {
+    const origin = resolveSiteOrigin(req);
+    const sitemapLine = origin ? `Sitemap: ${origin}/sitemap.xml` : 'Sitemap: /sitemap.xml';
+    const body = [
+      'User-agent: *',
+      'Allow: /',
+      'Allow: /about',
+      'Allow: /how-it-works',
+      'Allow: /worlds',
+      'Allow: /privacy',
+      'Allow: /terms',
+      'Allow: /accessibility',
+      '',
+      ...PRIVATE_ROBOTS_PREFIXES.map((p) => `Disallow: ${p}`),
+      '',
+      sitemapLine,
+      '',
+    ].join('\n');
+    res.type('text/plain').send(body);
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const origin = resolveSiteOrigin(req);
+    const urls = PUBLIC_SITEMAP_ROUTES.map(
+      (entry) =>
+        `  <url>\n    <loc>${origin ? `${origin}${entry.path}` : entry.path}</loc>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
+    ).join('\n');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+    res.type('application/xml').send(xml);
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -489,9 +568,40 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const distHtmlPath = path.join(distDir, 'index.html');
+    const baseHtml = fs.existsSync(distHtmlPath) ? fs.readFileSync(distHtmlPath, 'utf-8') : '';
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      if (!baseHtml) {
+        res.sendFile(distHtmlPath);
+        return;
+      }
+      const origin = resolveSiteOrigin(req);
+      const reqPath = req.path === '/' ? '/' : req.path;
+      const isPrivate = PRIVATE_ROBOTS_PREFIXES.some((prefix) => reqPath.startsWith(prefix));
+      let html = baseHtml;
+      if (origin) {
+        const canonical = `${origin}${reqPath}`;
+        const ogImage = `${origin}/brand/second-bell-social-preview.png`;
+        html = html
+          .replace('</head>', `  <link rel="canonical" href="${canonical}" />\n  </head>`)
+          .replace('<meta property="og:url" content="/" />', `<meta property="og:url" content="${canonical}" />`)
+          .replace(
+            '<meta property="og:image" content="/brand/second-bell-social-preview.png" />',
+            `<meta property="og:image" content="${ogImage}" />`
+          )
+          .replace(
+            '<meta name="twitter:image" content="/brand/second-bell-social-preview.png" />',
+            `<meta name="twitter:image" content="${ogImage}" />`
+          );
+      }
+      if (isPrivate) {
+        html = html.replace(
+          '<meta name="robots" content="index, follow" />',
+          '<meta name="robots" content="noindex, nofollow" />'
+        );
+      }
+      res.type('text/html').send(html);
     });
   }
 

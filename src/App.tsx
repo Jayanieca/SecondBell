@@ -14,9 +14,11 @@ import { ToastProvider } from './components/ui/ToastProvider';
 import { LearningJourneyProvider } from './context/LearningJourneyContext';
 import { NovaProvider } from './context/NovaConversationContext';
 import { curriculumErrors, levelsById, worlds } from './data/loadCurriculum';
+import { useDocumentMeta } from './hooks/useDocumentMeta';
 import { useUserProfile } from './hooks/useUserProfile';
 
 const AboutPage = lazy(() => import('./components/pages/AboutPage').then((m) => ({ default: m.AboutPage })));
+const AccessibilityPage = lazy(() => import('./components/pages/AccessibilityPage').then((m) => ({ default: m.AccessibilityPage })));
 const AchievementsPage = lazy(() => import('./components/pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage })));
 const AiMentorPage = lazy(() => import('./components/pages/AiMentorPage').then((m) => ({ default: m.AiMentorPage })));
 const BossBattlePage = lazy(() => import('./components/pages/BossBattlePage').then((m) => ({ default: m.BossBattlePage })));
@@ -26,12 +28,14 @@ const DashboardPage = lazy(() => import('./components/pages/DashboardPage').then
 const HowItWorksPage = lazy(() => import('./components/pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })));
 const LearningQuestPage = lazy(() => import('./components/pages/LearningQuestPage').then((m) => ({ default: m.LearningQuestPage })));
 const PassportPage = lazy(() => import('./components/pages/PassportPage').then((m) => ({ default: m.PassportPage })));
+const PrivacyPage = lazy(() => import('./components/pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const ProjectArenaPage = lazy(() => import('./components/pages/ProjectArenaPage').then((m) => ({ default: m.ProjectArenaPage })));
 const ReviewerWorkspacePage = lazy(() => import('./components/pages/ReviewerWorkspacePage').then((m) => ({ default: m.ReviewerWorkspacePage })));
 const RoadmapPage = lazy(() => import('./components/pages/RoadmapPage').then((m) => ({ default: m.RoadmapPage })));
 const SettingsPage = lazy(() => import('./components/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const SkillAssessmentPage = lazy(() => import('./components/pages/SkillAssessmentPage').then((m) => ({ default: m.SkillAssessmentPage })));
 const SkillGapAnalysisPage = lazy(() => import('./components/pages/SkillGapAnalysisPage').then((m) => ({ default: m.SkillGapAnalysisPage })));
+const TermsPage = lazy(() => import('./components/pages/TermsPage').then((m) => ({ default: m.TermsPage })));
 const WorldAtlasPage = lazy(() => import('./components/pages/WorldAtlasPage').then((m) => ({ default: m.WorldAtlasPage })));
 const WorldDetailPage = lazy(() => import('./components/pages/WorldDetailPage').then((m) => ({ default: m.WorldDetailPage })));
 
@@ -48,6 +52,11 @@ function AppRouteFallback() {
       worldName={world?.name}
     />
   );
+}
+
+function DocumentMetaSync() {
+  useDocumentMeta();
+  return null;
 }
 
 function ScrollToTop() {
@@ -156,6 +165,7 @@ function AppRoutes() {
           lastSyncedAt={lastSyncedAt}
           onLogout={logout}
         >
+          <DocumentMetaSync />
           <ScrollToTop />
           <Suspense fallback={<AppRouteFallback />}>
             <Routes>
@@ -170,6 +180,9 @@ function AppRoutes() {
           />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage user={user} />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/accessibility" element={<AccessibilityPage />} />
         <Route
           path="/character"
           element={

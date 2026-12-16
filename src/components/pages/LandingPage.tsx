@@ -7,6 +7,7 @@ import type { UserProfile } from '../../types/curriculum';
 import { resolveNextAction } from '../../utils/journeyEngine';
 import { useSoundEngine } from '../../utils/soundEngine';
 import { CinematicBackground } from '../environment/CinematicBackground';
+import { BellLogo } from '../artwork/BellLogo';
 import { HowItWorksPathway } from '../landing/HowItWorksPathway';
 import { WorldDiscoveryAtlas } from '../landing/WorldDiscoveryAtlas';
 import { PlayerAvatar } from '../rpg/PlayerAvatar';
@@ -104,20 +105,25 @@ export function LandingPage({ user }: LandingPageProps) {
               initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: wordmarkDelay, ease: [0.16, 1, 0.3, 1] }}
-              className="font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-[#64F4C3] sm:text-xs sm:tracking-[0.28em]"
+              className="inline-flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-[#48D6C5] sm:text-xs sm:tracking-[0.28em]"
             >
-              THE ADVENTURE OF LEARNING
+              <BellLogo
+                className="h-7 w-7 sm:h-8 sm:w-8"
+                animated={!isReturning}
+                reducedMotion={reducedMotion}
+              />
+              <span>THE ADVENTURE OF LEARNING</span>
             </motion.div>
 
             <motion.h1
               initial={reducedMotion ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: wordmarkDelay + 0.06, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-3 font-[family-name:var(--font-display)] font-extrabold tracking-[0.04em] leading-[0.98]"
-              style={{ fontSize: 'clamp(2.35rem, 5.2vw, 4.45rem)' }}
+              className="mt-3 font-[family-name:var(--font-brand)] font-bold tracking-[0.06em] leading-[1.02]"
+              style={{ fontSize: 'clamp(2.25rem, 4.9vw, 4.3rem)' }}
             >
               <span className="sb-wordmark-metallic">SECOND</span>{' '}
-              <span className="text-[#64F4C3] drop-shadow-[0_0_26px_rgba(100,244,195,0.28)]">
+              <span className="text-[#E9B95F] drop-shadow-[0_0_26px_rgba(233,185,95,0.28)]">
                 BELL
               </span>
             </motion.h1>
@@ -126,7 +132,7 @@ export function LandingPage({ user }: LandingPageProps) {
               initial={reducedMotion ? false : { scaleX: 0, opacity: 0 }}
               animate={{ scaleX: 1, opacity: 1 }}
               transition={{ duration: 0.5, delay: wordmarkDelay + 0.14, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-3.5 h-[2px] w-24 origin-left bg-gradient-to-r from-[#64F4C3] via-[#22D3EE] to-transparent"
+              className="mt-3.5 h-[2px] w-28 origin-left bg-gradient-to-r from-[#E9B95F] via-[#48D6C5] to-transparent"
             />
 
             <motion.p

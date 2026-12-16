@@ -148,11 +148,11 @@ export function TopNav({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
               }}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-0.5 py-0.5 text-sm font-bold tracking-wider text-[#F8FAFC] sm:gap-2.5 sm:px-1 sm:text-lg"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-0.5 py-0.5 text-sm font-bold tracking-wider text-[#F5F3EC] sm:gap-2.5 sm:px-1 sm:text-lg"
             >
               <BellLogo className="h-7 w-7 shrink-0 sm:h-9 sm:w-9" />
-              <span className="font-[family-name:var(--font-display)] whitespace-nowrap">
-                SECOND <span className="text-[#64F4C3]">BELL</span>
+              <span className="font-[family-name:var(--font-brand)] tracking-[0.08em] whitespace-nowrap">
+                SECOND <span className="text-[#E9B95F]">BELL</span>
               </span>
             </NavLink>
           </div>
