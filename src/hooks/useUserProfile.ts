@@ -511,6 +511,24 @@ function computeWardrobeUnlocks(profile: UserProfile): string[] {
   return [...unlocked];
 }
 
+export function cleanForFirestore(obj: any): any {
+  if (obj === undefined) return undefined;
+  if (obj === null || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    return obj.map(cleanForFirestore).filter((v) => v !== undefined);
+  }
+  const cleaned: Record<string, any> = {};
+  for (const [key, val] of Object.entries(obj)) {
+    if (val !== undefined) {
+      const cleanedVal = cleanForFirestore(val);
+      if (cleanedVal !== undefined) {
+        cleaned[key] = cleanedVal;
+      }
+    }
+  }
+  return cleaned;
+}
+
 export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): UserProfile {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_PROFILE, playerId: createPlayerId() };
@@ -604,7 +622,11 @@ export function sanitizeProfile(raw: Partial<UserProfile> | null | undefined): U
                 ? Math.max(1, Math.min(5, raw.onboardingState.currentStep))
                 : 1,
             novaWelcomeSeen: Boolean(raw.onboardingState.novaWelcomeSeen),
-            novaWelcomeChoice: raw.onboardingState.novaWelcomeChoice,
+            novaWelcomeChoice:
+              raw.onboardingState.novaWelcomeChoice === 'assessment' ||
+              raw.onboardingState.novaWelcomeChoice === 'explore'
+                ? raw.onboardingState.novaWelcomeChoice
+                : undefined,
             updatedAt:
               typeof raw.onboardingState.updatedAt === 'string'
                 ? raw.onboardingState.updatedAt
@@ -804,7 +826,7 @@ export function useUserProfile() {
             } catch {
               // ignore
             }
-            await setDoc(docRef, profileToCreate);
+            await setDoc(docRef, cleanForFirestore(profileToCreate));
             setCloudSyncStatus('synced');
             setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
           }

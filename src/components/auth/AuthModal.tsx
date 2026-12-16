@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, Globe, Lock, Mail, User as UserIcon } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Globe, Lock, Mail, User as UserIcon } from 'lucide-react';
 import { roles } from '../../data/loadCurriculum';
 import type { UserProfile } from '../../types/curriculum';
 import {
@@ -17,6 +17,7 @@ import {
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/ToastProvider';
+import { cleanForFirestore } from '../../hooks/useUserProfile';
 
 interface AuthModalProps {
   open: boolean;
@@ -30,8 +31,11 @@ interface AuthModalProps {
 
 function formatAuthError(err: unknown): string {
   const raw = err instanceof Error ? err.message : 'Authentication request failed.';
-  if (raw.includes('popup-closed-by-user')) {
-    return 'Sign-in window closed before completing. Try again or continue as a guest.';
+  if (raw.includes('popup-closed-by-user') || raw.includes('cancelled-popup-request')) {
+    return 'Sign-in popup was closed or cancelled. Try again or use email sign-in.';
+  }
+  if (raw.includes('popup-blocked')) {
+    return 'Google sign-in popup was blocked by browser restrictions. Please allow popups or use email sign-in.';
   }
   if (raw.includes('invalid-credential') || raw.includes('wrong-password')) {
     return 'Incorrect email or password. Please check your credentials and try again.';
@@ -65,6 +69,7 @@ export function AuthModal({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [importGuestData, setImportGuestData] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -83,46 +88,52 @@ export function AuthModal({
   const handleGoogleAuth = async () => {
     setLoading(true);
     setErrorMsg(null);
+    let user;
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const user = result.user;
+      user = result.user;
+    } catch (err: unknown) {
+      const msg = formatAuthError(err);
+      setErrorMsg(msg);
+      showToast('Sign-In Notice', msg, 'warning');
+      setLoading(false);
+      return;
+    }
 
+    let profileToUse: UserProfile = {
+      ...(importGuestData && hasGuestProgress
+        ? localGuestProfile
+        : {
+            ...localGuestProfile,
+            name: user.displayName || 'Explorer',
+            created: localGuestProfile.created,
+          }),
+      uid: user.uid,
+      email: user.email || email,
+      name: user.displayName || localGuestProfile.name || 'Explorer',
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
       const userRef = doc(db, 'users', user.uid);
       const snap = await getDoc(userRef);
-
-      let profileToUse: UserProfile;
       if (snap.exists()) {
         profileToUse = snap.data() as UserProfile;
       } else {
-        profileToUse = {
-          ...(importGuestData && hasGuestProgress
-            ? localGuestProfile
-            : {
-                ...localGuestProfile,
-                name: user.displayName || 'Explorer',
-                created: localGuestProfile.created,
-              }),
-          uid: user.uid,
-          email: user.email || email,
-          name: user.displayName || localGuestProfile.name || 'Explorer',
-          updatedAt: new Date().toISOString(),
-        };
-        await setDoc(userRef, profileToUse);
+        await setDoc(userRef, cleanForFirestore(profileToUse));
       }
-
       showToast(
         'Signed In',
         `Welcome${snap.exists() ? ' back' : ''}, ${profileToUse.name}!`,
         'success'
       );
-      onSuccess(profileToUse);
-      onClose();
-    } catch (err: unknown) {
-      const msg = formatAuthError(err);
-      setErrorMsg(msg);
-      showToast('Sign-In Notice', msg, 'warning');
+    } catch (syncErr: unknown) {
+      console.warn('Firestore sync warning during Google sign-in:', syncErr);
+      showToast('Cloud Sync Notice', 'Authenticated successfully, but cloud sync is running in offline mode.', 'warning');
     } finally {
       setLoading(false);
+      onSuccess(profileToUse);
+      onClose();
     }
   };
 
@@ -147,44 +158,42 @@ export function AuthModal({
         return;
       }
 
+      let user;
       if (mode === 'register') {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        const user = cred.user;
-        const profileToUse: UserProfile = {
-          ...localGuestProfile,
-          uid: user.uid,
-          email: email.trim(),
-          name: displayName.trim() || localGuestProfile.name || 'Explorer',
-          created: localGuestProfile.created,
-          updatedAt: new Date().toISOString(),
-        };
-        const userRef = doc(db, 'users', user.uid);
-        await setDoc(userRef, profileToUse);
-
-        showToast('Account Created', 'Your Second Bell account is ready.', 'success');
-        onSuccess(profileToUse);
-        onClose();
+        user = cred.user;
       } else {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        const user = cred.user;
+        user = cred.user;
+      }
+
+      let profileToUse: UserProfile = {
+        ...localGuestProfile,
+        uid: user.uid,
+        email: email.trim(),
+        name: displayName.trim() || localGuestProfile.name || 'Explorer',
+        created: localGuestProfile.created,
+        updatedAt: new Date().toISOString(),
+      };
+
+      try {
         const userRef = doc(db, 'users', user.uid);
         const snap = await getDoc(userRef);
-
-        let profileToUse: UserProfile;
-        if (snap.exists()) {
+        if (snap.exists() && mode !== 'register') {
           profileToUse = snap.data() as UserProfile;
         } else {
-          profileToUse = {
-            ...localGuestProfile,
-            uid: user.uid,
-            email: email.trim(),
-            created: localGuestProfile.created,
-            updatedAt: new Date().toISOString(),
-          };
-          await setDoc(userRef, profileToUse);
+          await setDoc(userRef, cleanForFirestore(profileToUse));
         }
-
-        showToast('Signed In', `Welcome back, ${profileToUse.name}!`, 'success');
+        showToast(
+          mode === 'register' ? 'Account Created' : 'Signed In',
+          mode === 'register' ? 'Your Second Bell account is ready.' : `Welcome back, ${profileToUse.name}!`,
+          'success'
+        );
+      } catch (syncErr: unknown) {
+        console.warn('Firestore sync warning during email auth:', syncErr);
+        showToast('Cloud Sync Notice', 'Authenticated successfully, but cloud sync is running in offline mode.', 'warning');
+      } finally {
+        setLoading(false);
         onSuccess(profileToUse);
         onClose();
       }
@@ -192,7 +201,6 @@ export function AuthModal({
       const msg = formatAuthError(err);
       setErrorMsg(msg);
       showToast('Authentication Notice', msg, 'warning');
-    } finally {
       setLoading(false);
     }
   };
@@ -289,13 +297,21 @@ export function AuthModal({
               <div className="relative">
                 <Lock className="absolute top-3.5 left-3 h-4 w-4 text-[#A8B3CF]" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-10 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute top-3.5 right-3 text-[#A8B3CF] hover:text-[#F8FAFC]"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
           )}

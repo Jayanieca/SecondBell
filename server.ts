@@ -51,6 +51,11 @@ interface MentorRequestBody {
   action?: string;
   question?: string;
   role?: string;
+  learningMemory?: {
+    preferredStyle?: string;
+    programmingLanguage?: string;
+    careerObjective?: string;
+  };
 }
 
 interface CurriculumCacheShape {
@@ -61,6 +66,7 @@ interface CurriculumCacheShape {
     objective: string;
     notes: string[];
     sources: string[];
+    world?: string;
     practice?: Array<{ name: string; task: string }>;
   }>;
 }
@@ -241,6 +247,9 @@ async function startServer() {
     const action = typeof body.action === 'string' ? body.action.trim().slice(0, 40) : 'explain';
     const question = typeof body.question === 'string' ? body.question.trim().slice(0, 600) : '';
     const role = typeof body.role === 'string' ? body.role.trim().slice(0, 60) : 'Student';
+    const learningStyle = body.learningMemory?.preferredStyle || 'simple';
+    const progLang = body.learningMemory?.programmingLanguage || 'Python';
+    const careerObj = body.learningMemory?.careerObjective || role;
 
     const matchedLevel = curriculumCache?.levels.find((l) => l.id === levelId);
     if (!matchedLevel) {
@@ -248,17 +257,37 @@ async function startServer() {
       return;
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const normalizedQ = question.toLowerCase().trim();
+    const isGreeting =
+      ['hi', 'hello', 'hey', 'good morning', 'good afternoon', 'good evening', 'help', 'help me', 'start'].includes(normalizedQ) ||
+      normalizedQ === '';
 
     const generateSmartFallbackReply = () => {
-      const notesSnippet = matchedLevel.notes.slice(0, 2).join(' ');
+      if (isGreeting) {
+        return `Hey! Welcome back. You're currently exploring **${matchedLevel.title}** in **${matchedLevel.world || 'Learning World'}**. What would you like to work on today?\n\n- Continue your lesson notes\n- Understand a concept\n- Practise a coding problem\n- Ask a specific question`;
+      }
+      const notesSnippet = matchedLevel.notes[0] || matchedLevel.objective;
       return [
-        `• **Objective Focus**: ${matchedLevel.objective}`,
-        `• **Core Concept**: ${notesSnippet || 'Review the algorithmic steps and boundary cases for this level.'}`,
-        question ? `• **Addressing Your Question ("${question}")**: Break down the problem into smaller steps and trace state updates carefully.` : '• **Action Step**: Complete the 5-MCQ Knowledge Quest and run the practical exercises in the Coding Arena.',
-        `• **Career Alignment (${role})**: Mastering ${matchedLevel.title} strengthens your technical competency for your capstone milestones.`
+        `Hey there! For **${matchedLevel.title}**, here is what you need to focus on:`,
+        '',
+        notesSnippet,
+        '',
+        question ? `Regarding your question (*"${question}"*): Break the problem into logical steps, trace variables carefully, and test edge cases.` : 'Ready to practise? Try the Knowledge Quest or Coding Arena exercises for this level.',
       ].join('\n');
     };
+
+    if (isGreeting) {
+      res.json({
+        configured: Boolean(process.env.GEMINI_API_KEY),
+        live: Boolean(process.env.GEMINI_API_KEY),
+        model: process.env.GEMINI_API_KEY ? PRIMARY_GEMINI_MODEL : 'curriculum-advisor (offline fallback)',
+        levelId: matchedLevel.id,
+        reply: generateSmartFallbackReply(),
+      });
+      return;
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
       res.json({
@@ -272,20 +301,21 @@ async function startServer() {
     }
 
     const systemInstruction = [
-      'You are the SECOND BELL Study Mentor for college computing students.',
-      'Only explain concepts relevant to the supplied lesson, objective, and vetted references.',
-      'Never reveal full graded boss solutions verbatim, never claim to grant XP or pass levels, and never invent external URLs.',
-      'Keep your entire reply concise (under 160 words, structured into 3-4 short actionable bullets).',
+      'You are NOVA, a friendly, intelligent, and patient personal technical tutor in SECOND BELL.',
+      `Student profile (internal guidance only, never output profile tags or bracketed prefixes): Preferred explanation style is ${learningStyle}, preferred programming language is ${progLang}, career objective is ${careerObj}.`,
+      'Respond naturally according to the student\'s actual question. Do not use rigid forced templates like "Objective Focus" or "Core Concept" in every response.',
+      'If the student asks a coding question, provide clean markdown code examples. If explaining concepts, use clear analogies and bullet points.',
+      'Never reveal graded boss solutions verbatim, never claim to grant XP or pass levels, and never invent external URLs.',
+      'Keep your tone encouraging, conversational, and professional.',
     ].join(' ');
 
     const contextBlock = [
-      `Career goal: ${role}`,
-      `Level: ${matchedLevel.id} — ${matchedLevel.title}`,
+      `Level: ${matchedLevel.id} — ${matchedLevel.title} (${matchedLevel.world || 'Learning World'})`,
       `Objective: ${matchedLevel.objective}`,
       `Lesson notes:\n${matchedLevel.notes.join('\n')}`,
       `Vetted sources:\n${matchedLevel.sources.join('\n')}`,
       `Requested action: ${action}`,
-      question ? `Student question: ${question}` : 'Student requested structured study guidance for this lesson.',
+      `Student question: ${question}`,
     ].join('\n\n');
 
     try {

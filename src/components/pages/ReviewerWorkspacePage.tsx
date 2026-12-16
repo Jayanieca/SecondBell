@@ -28,6 +28,7 @@ import {
 import type { ProjectStatus, UserProfile } from '../../types/curriculum';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/ToastProvider';
+import { cleanForFirestore } from '../../hooks/useUserProfile';
 
 export interface SubmissionRecord {
   id: string;
@@ -224,7 +225,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
     };
 
     try {
-      await setDoc(doc(db, 'submissions', activeSubmission.id), updatedRecord, { merge: true });
+      await setDoc(doc(db, 'submissions', activeSubmission.id), cleanForFirestore(updatedRecord), { merge: true });
       setSubmissions((prev) =>
         prev.map((s) => (s.id === activeSubmission.id ? updatedRecord : s))
       );

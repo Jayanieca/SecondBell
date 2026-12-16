@@ -27,6 +27,7 @@ import {
   orderBy,
   limit,
 } from '../utils/firebase';
+import { cleanForFirestore } from '../hooks/useUserProfile';
 
 const GUEST_CONVOS_KEY = 'secondbell.nova.conversations.v1';
 const GUEST_MSGS_KEY = 'secondbell.nova.messages.v1';

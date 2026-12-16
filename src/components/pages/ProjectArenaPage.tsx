@@ -19,6 +19,7 @@ import { Modal } from '../ui/Modal';
 import { ProgressIndicator } from '../ui/ProgressIndicator';
 import { useToast } from '../ui/ToastProvider';
 import { db, doc, setDoc } from '../../utils/firebase';
+import { cleanForFirestore } from '../../hooks/useUserProfile';
 
 interface ProjectArenaPageProps {
   user: UserProfile;
@@ -180,7 +181,7 @@ export function ProjectArenaPage({
       const submissionId = `sub_${user.uid}_${activeProject.id}`;
       void setDoc(
         doc(db, 'submissions', submissionId),
-        {
+        cleanForFirestore({
           id: submissionId,
           studentUid: user.uid,
           studentName: user.name || 'Explorer',
@@ -194,7 +195,7 @@ export function ProjectArenaPage({
           completedMilestones,
           status: 'Pending Review',
           submittedAt: new Date().toISOString(),
-        },
+        }),
         { merge: true }
       );
       showToast(
