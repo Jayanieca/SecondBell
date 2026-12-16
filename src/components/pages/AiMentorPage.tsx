@@ -82,6 +82,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
   const [editTitleVal, setEditTitleVal] = useState('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [memoryModalOpen, setMemoryModalOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<'chat' | 'history' | 'context'>('chat');
 
   // AI-Generated Practice Mode State
   const [aiPracticeLoading, setAiPracticeLoading] = useState(false);
@@ -177,29 +178,29 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Header */}
-      <header className="sb-card border-[#64F4C3]/25 bg-gradient-to-br from-[#06181A] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
+      <header className="sb-card border-[#64F4C3]/25 bg-gradient-to-br from-[#06181A] via-[#0B1222] to-[#060A14] p-4 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-6">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
             <NovaAvatar size="lg" thinking={isGenerating} />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
-                <Sparkles className="h-4 w-4" />
-                <span>AI Mentor Studio · {statusMessage}</span>
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span className="truncate">AI Mentor Studio · {statusMessage}</span>
               </div>
-              <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+              <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-4xl">
                 NOVA Study Companion
               </h1>
-              <p className="max-w-2xl mb-0 text-sm text-[#A8B3CF]">
+              <p className="max-w-2xl mb-0 text-xs sm:text-sm text-[#A8B3CF]">
                 Personalised explanation threads, progressive hints, learning memory, and curriculum-grounded debugging guidance.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setMemoryModalOpen(true)}
-              className="flex items-center gap-2 rounded-xl border border-[#A8B3CF]/20 bg-[#10182B] px-3.5 py-2 font-mono text-xs text-[#22D3EE] hover:border-[#22D3EE] hover:bg-[#17223B]"
+              className="flex min-h-[44px] sm:min-h-[38px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-[#A8B3CF]/20 bg-[#10182B] px-3.5 py-2 font-mono text-xs text-[#22D3EE] hover:border-[#22D3EE] hover:bg-[#17223B]"
             >
               <Sliders className="h-4 w-4" />
               <span>Learning Memory</span>
@@ -207,7 +208,11 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => createNewConversation(level.id)}
+              className="flex-1 sm:flex-initial"
+              onClick={() => {
+                createNewConversation(level.id);
+                setMobilePane('chat');
+              }}
             >
               <Plus className="h-4 w-4" />
               <span>New Conversation</span>
@@ -216,18 +221,53 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
         </div>
       </header>
 
+      {/* Mobile / Tablet Pane Switcher (< lg) */}
+      <div
+        className="flex lg:hidden items-center gap-1.5 rounded-[14px] border border-[#A8B3CF]/20 bg-[#0B1222] p-1"
+        role="tablist"
+        aria-label="NOVA workspace panes"
+      >
+        {(
+          [
+            { id: 'chat', label: 'Chat' },
+            { id: 'history', label: `Threads (${filteredConversations.length})` },
+            { id: 'context', label: `${level.id} Context` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            role="tab"
+            aria-selected={mobilePane === tab.id}
+            type="button"
+            onClick={() => setMobilePane(tab.id)}
+            className={`min-h-[42px] flex-1 rounded-[10px] px-2.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+              mobilePane === tab.id
+                ? 'bg-[#64F4C3] text-[#080D1A]'
+                : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Main 3-Column Layout */}
       <div className="grid gap-6 lg:grid-cols-[280px_1fr_320px]">
         {/* LEFT COLUMN: Saved Conversations & Search */}
-        <aside aria-label="Conversation history" className="sb-card flex flex-col space-y-4 p-4 h-[740px]">
+        <aside
+          aria-label="Conversation history"
+          className={`sb-card flex-col space-y-4 p-4 h-[calc(100dvh-13rem)] min-h-[440px] lg:h-[740px] ${
+            mobilePane === 'history' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#A8B3CF]" />
+            <Search className="absolute left-3 top-3 h-4 w-4 text-[#A8B3CF]" />
             <input
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Search conversations..."
-              className="w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] pl-9 pr-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#A8B3CF]/50 focus:border-[#64F4C3] focus:outline-none"
+              className="w-full min-h-[42px] sm:min-h-[38px] rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] pl-9 pr-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#A8B3CF]/50 focus:border-[#64F4C3] focus:outline-none"
             />
           </div>
 
@@ -235,34 +275,38 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
             {filteredConversations.map((c) => (
               <div
                 key={c.id}
-                className={`group flex items-center justify-between rounded-xl border p-2.5 transition-colors ${
+                className={`group flex items-center justify-between gap-1.5 rounded-xl border p-2.5 transition-colors ${
                   c.id === activeConversationId
                     ? 'border-[#64F4C3]/40 bg-[#17223B] text-[#64F4C3]'
                     : 'border-transparent text-[#A8B3CF] hover:border-[#A8B3CF]/20 hover:bg-[#10182B] hover:text-[#F8FAFC]'
                 }`}
               >
                 {editingConvId === c.id ? (
-                  <div className="flex flex-1 items-center gap-1.5">
+                  <div className="flex flex-1 items-center gap-1.5 min-w-0">
                     <input
                       type="text"
                       value={editTitleVal}
                       onChange={(e) => setEditTitleVal(e.target.value)}
-                      className="w-full rounded bg-[#080D1A] px-2 py-1 text-xs text-[#F8FAFC] focus:outline-none"
+                      className="w-full min-h-[36px] rounded bg-[#080D1A] px-2 py-1 text-xs text-[#F8FAFC] focus:outline-none"
                       autoFocus
                     />
                     <button
                       type="button"
                       onClick={() => handleSaveRename(c.id)}
-                      className="text-[#64F4C3] hover:text-[#22D3EE]"
+                      aria-label="Save conversation name"
+                      className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center text-[#64F4C3] hover:text-[#22D3EE]"
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <Check className="h-4 w-4" />
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => selectConversation(c.id)}
-                    className="flex-1 text-left truncate text-xs font-medium"
+                    onClick={() => {
+                      selectConversation(c.id);
+                      setMobilePane('chat');
+                    }}
+                    className="flex-1 min-w-0 py-1 text-left truncate text-xs font-medium"
                   >
                     <div className="truncate">{c.title}</div>
                     <div className="font-mono text-[9px] opacity-60">
@@ -271,22 +315,24 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
                   </button>
                 )}
 
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-0.5 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity shrink-0">
                   <button
                     type="button"
                     onClick={() => handleStartRename(c.id, c.title)}
                     title="Rename"
-                    className="p-1 hover:text-[#22D3EE]"
+                    aria-label={`Rename ${c.title}`}
+                    className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg p-1.5 hover:bg-[#080D1A] hover:text-[#22D3EE]"
                   >
-                    <Edit2 className="h-3 w-3" />
+                    <Edit2 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeleteConfirmId(c.id)}
                     title="Delete"
-                    className="p-1 hover:text-[#EF4444]"
+                    aria-label={`Delete ${c.title}`}
+                    className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg p-1.5 hover:bg-[#080D1A] hover:text-[#EF4444]"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -323,28 +369,34 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
         </aside>
 
         {/* CENTER CHAT AREA */}
-        <section aria-label="Chat conversation" className="sb-card flex flex-col h-[740px] overflow-hidden">
+        <section
+          aria-label="Chat conversation"
+          className={`sb-card flex-col h-[calc(100dvh-13rem)] min-h-[440px] lg:h-[740px] overflow-hidden min-w-0 ${
+            mobilePane === 'chat' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           {/* Chat Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#A8B3CF]/15 bg-[#080D1A] px-5 py-3">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-3 border-b border-[#A8B3CF]/15 bg-[#080D1A] px-4 sm:px-5 py-3">
+            <div className="flex items-center gap-3 min-w-0">
               <NovaAvatar size="sm" thinking={isGenerating} />
-              <div>
-                <div className="font-bold text-[#F8FAFC] text-sm">
+              <div className="min-w-0">
+                <div className="font-bold text-[#F8FAFC] text-sm truncate">
                   {activeConversation?.title || 'NOVA Study Companion'}
                 </div>
-                <div className="font-mono text-[10px] text-[#64F4C3]">
+                <div className="font-mono text-[10px] text-[#64F4C3] truncate">
                   {statusMessage}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => void retryLastMessage()}
                 disabled={isGenerating || messages.length === 0}
                 title="Retry last prompt"
-                className="rounded-lg p-1.5 text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#64F4C3] disabled:opacity-40"
+                aria-label="Retry last prompt"
+                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg p-1.5 text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#64F4C3] disabled:opacity-40"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -352,17 +404,17 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
           </div>
 
           {/* Messages Container */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#0B1222]/90">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 bg-[#0B1222]/90">
             {messages.map((m) => (
               <motion.div
                 key={m.id}
                 initial={user.preferences.reducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
-                className={`flex gap-3 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                className={`flex gap-2.5 sm:gap-3 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
-                {m.sender === 'nova' && <NovaAvatar size="sm" className="mt-1 shrink-0" />}
-                <div className="max-w-[85%]">
+                {m.sender === 'nova' && <NovaAvatar size="sm" className="mt-1 shrink-0 hidden min-[360px]:flex" />}
+                <div className="max-w-[92%] sm:max-w-[85%] min-w-0">
                   <FormattedMessage
                     text={m.text}
                     sender={m.sender}
@@ -385,7 +437,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
             ))}
 
             {isGenerating && (
-              <div className="flex items-center justify-between rounded-xl border border-[#22D3EE]/25 bg-[#080D1A] p-3 text-xs text-[#64F4C3]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#22D3EE]/25 bg-[#080D1A] p-3 text-xs text-[#64F4C3]">
                 <div className="flex items-center gap-2">
                   <NovaAvatar size="sm" thinking />
                   <span>NOVA is reasoning with Gemini...</span>
@@ -393,7 +445,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
                 <button
                   type="button"
                   onClick={stopGeneration}
-                  className="flex items-center gap-1 rounded bg-[#EF4444]/20 px-2 py-1 text-[11px] font-semibold text-[#F87171] hover:bg-[#EF4444]/30"
+                  className="flex min-h-[36px] items-center gap-1 rounded-lg bg-[#EF4444]/20 px-2.5 py-1 text-[11px] font-semibold text-[#F87171] hover:bg-[#EF4444]/30"
                 >
                   <Square className="h-3 w-3 fill-current" />
                   <span>Stop Generation</span>
@@ -403,9 +455,9 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
           </div>
 
           {/* Progressive Hint Strip */}
-          <div className="border-t border-[#A8B3CF]/15 bg-[#080D1A] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-semibold text-[#FBBF24]">Progressive Hints:</span>
+          <div className="border-t border-[#A8B3CF]/15 bg-[#080D1A] px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="font-mono text-xs font-semibold text-[#FBBF24]">Hints:</span>
               {(['Hint 1', 'Hint 2', 'Hint 3'] as const).map((hLabel, hIdx) => {
                 const lvlNum = (hIdx + 1) as 1 | 2 | 3;
                 return (
@@ -423,7 +475,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
                           : `[Hint 3 - Pseudocode for ${level.id}]:\n\`\`\`python\n# Pseudocode structure\ndef solution(data):\n    # 1. Initialize variables\n    # 2. Iterate or query\n    return result\n\`\`\``;
                       void sendMessage(hintText, { levelId: level.id, mode: 'hint' });
                     }}
-                    className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+                    className={`min-h-[38px] sm:min-h-[32px] rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                       hintLevel === lvlNum
                         ? 'border-[#FBBF24] bg-[#FBBF24]/20 text-[#FBBF24]'
                         : 'border-[#A8B3CF]/20 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -505,31 +557,36 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
           {/* Input Form */}
           <form
             onSubmit={handleFormSubmit}
-            className="flex items-center gap-2 border-t border-[#A8B3CF]/15 bg-[#080D1A] p-4"
+            className="flex flex-wrap items-center gap-2 border-t border-[#A8B3CF]/15 bg-[#080D1A] p-3 sm:p-4"
           >
             <input
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder={`Ask NOVA about ${level.id}: ${level.title}...`}
-              className="flex-1 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-4 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#A8B3CF]/60 focus:border-[#22D3EE] focus:outline-none"
+              placeholder={`Ask NOVA about ${level.id}...`}
+              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 text-sm text-[#F8FAFC] placeholder:text-[#A8B3CF]/60 focus:border-[#22D3EE] focus:outline-none"
             />
             {isGenerating ? (
-              <Button type="button" variant="secondary" onClick={stopGeneration} className="text-[#EF4444]">
+              <Button type="button" variant="secondary" onClick={stopGeneration} className="text-[#EF4444] shrink-0">
                 <Square className="h-4 w-4 fill-current mr-1" />
                 <span>Stop</span>
               </Button>
             ) : (
-              <Button type="submit" variant="primary" disabled={!question.trim()}>
+              <Button type="submit" variant="primary" disabled={!question.trim()} className="shrink-0">
                 <Send className="h-4 w-4" />
-                <span>Ask NOVA</span>
+                <span className="hidden min-[380px]:inline">Ask NOVA</span>
               </Button>
             )}
           </form>
         </section>
 
         {/* RIGHT PANEL: Current Context & Actions */}
-        <aside aria-label="Current lesson context" className="sb-card flex flex-col space-y-4 p-5 h-[740px] overflow-y-auto">
+        <aside
+          aria-label="Current lesson context"
+          className={`sb-card flex-col space-y-4 p-4 sm:p-5 h-[calc(100dvh-13rem)] min-h-[440px] lg:h-[740px] overflow-y-auto ${
+            mobilePane === 'context' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           <div>
             <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#22D3EE]">
               Active Level Context
@@ -634,7 +691,7 @@ export function AiMentorPage({ user }: AiMentorPageProps) {
                     key={style}
                     type="button"
                     onClick={() => updateLearningMemory({ preferredStyle: style })}
-                    className={`rounded-xl border p-2 text-center capitalize transition-colors ${
+                    className={`min-h-[42px] rounded-xl border p-2 text-center capitalize transition-colors ${
                       learningMemory.preferredStyle === style
                         ? 'border-[#64F4C3] bg-[#17223B] text-[#64F4C3] font-bold'
                         : 'border-[#A8B3CF]/20 bg-[#080D1A] text-[#A8B3CF]'

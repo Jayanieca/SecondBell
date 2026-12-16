@@ -139,6 +139,7 @@ export function KnowledgeQuestTab({
   };
 
   const handleSubmit = () => {
+    if (submitted) return;
     let score = 0;
     level.quiz.forEach((q, idx) => {
       if (selectedAnswers[idx] === q.answerIndex) score += 1;
@@ -346,7 +347,7 @@ export function KnowledgeQuestTab({
           <button
             type="button"
             onClick={() => setShuffleOptions((s) => !s)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[34px] ${
               shuffleOptions
                 ? 'border-[#22D3EE] bg-[#17223B] text-[#22D3EE]'
                 : 'border-[#A8B3CF]/20 bg-[#080D1A] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -397,7 +398,7 @@ export function KnowledgeQuestTab({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setCurrentIdx(idx)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition-colors sm:min-h-[36px] sm:min-w-[36px] ${
                   isActive
                     ? 'border-[#64F4C3] bg-[#17223B] text-[#64F4C3]'
                     : isAnswered
@@ -417,7 +418,7 @@ export function KnowledgeQuestTab({
           onClick={() =>
             setFlagged((prev) => ({ ...prev, [currentIdx]: !prev[currentIdx] }))
           }
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+          className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold sm:min-h-[34px] ${
             flagged[currentIdx]
               ? 'border-[#FBBF24] bg-[#FBBF24]/15 text-[#FBBF24]'
               : 'border-[#A8B3CF]/20 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -430,7 +431,7 @@ export function KnowledgeQuestTab({
 
       {/* Single Active Question Card */}
       {currentQuestion && (
-        <fieldset className="sb-card space-y-5 p-6 sm:p-8">
+        <fieldset className="sb-card min-w-0 space-y-5 p-4 sm:p-8">
           <div className="flex items-center justify-between font-mono text-xs text-[#A8B3CF]">
             <span>
               QUESTION {currentIdx + 1} / {totalQuestions}
@@ -440,7 +441,7 @@ export function KnowledgeQuestTab({
             )}
           </div>
 
-          <legend className="text-lg font-bold text-[#F8FAFC] sm:text-xl">
+          <legend className="break-words text-lg font-bold text-[#F8FAFC] sm:text-xl">
             {currentQuestion.question}
           </legend>
 
@@ -451,7 +452,7 @@ export function KnowledgeQuestTab({
               return (
                 <label
                   key={origOptIdx}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm transition-colors ${
+                  className={`flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm transition-colors ${
                     checked
                       ? 'border-[#64F4C3] bg-[#17223B] text-[#F8FAFC]'
                       : 'border-[#A8B3CF]/15 bg-[#080D1A]/60 text-[#F8FAFC]/90 hover:border-[#22D3EE]/40'
@@ -469,7 +470,7 @@ export function KnowledgeQuestTab({
                     }
                     className="mt-1 shrink-0"
                   />
-                  <span>{optText}</span>
+                  <span className="min-w-0 break-words">{optText}</span>
                 </label>
               );
             })}

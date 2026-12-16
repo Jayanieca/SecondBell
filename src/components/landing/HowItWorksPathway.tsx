@@ -61,14 +61,14 @@ export function HowItWorksPathway({ reducedMotion = false }: HowItWorksPathwayPr
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="sb-below-fold relative z-10 py-20 sm:py-24"
+      className="sb-below-fold relative z-10 py-16 sm:py-24"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#050915]/82 to-[#050915]/92"
       />
 
-      <div className="relative mx-auto max-w-[1320px] px-5 sm:px-8">
+      <div className="relative mx-auto max-w-[1320px] px-4 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-xl">
             <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-[#64F4C3]">

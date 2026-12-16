@@ -75,30 +75,31 @@ export function HowItWorksPage({ user }: HowItWorksPageProps) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-10 pb-14">
-      <header className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-7 sm:p-10">
+      <header className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-4 sm:p-10">
         <div className="max-w-2xl space-y-4">
           <div className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-[#64F4C3]">
             How SECOND BELL Works
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#F8FAFC] sm:text-5xl">
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#F8FAFC] break-words sm:text-5xl">
             Structured technical mastery, one verified quest at a time
           </h1>
-          <p className="m-0 text-base leading-relaxed text-[#A8B3CF]">
+          <p className="m-0 text-sm sm:text-base leading-relaxed text-[#A8B3CF]">
             SECOND BELL pairs an interactive learning universe with diagnostic calibration,
             hands-on coding challenges, and honest progress verification across {worlds.length} worlds
             and {levels.length} curriculum levels.
           </p>
 
-          <div className="flex flex-wrap gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-2">
             <Button
               variant="primary"
               size="lg"
+              className="w-full sm:w-auto"
               onClick={() => navigate(hasProgress ? nextAction.to : '/character')}
             >
               <span>{hasProgress ? 'Continue Learning' : 'Start Your Journey'}</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
-            <Button variant="secondary" size="lg" onClick={() => navigate('/worlds')}>
+            <Button variant="secondary" size="lg" className="w-full sm:w-auto" onClick={() => navigate('/worlds')}>
               <Compass className="h-4 w-4 text-[#64F4C3]" />
               <span>Explore Worlds</span>
             </Button>

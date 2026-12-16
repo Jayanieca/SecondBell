@@ -43,7 +43,7 @@ export function BossBattlePage({
           aria-label="Select boss level"
           value={level.id}
           onChange={(e) => navigate(`/boss/${e.target.value}`)}
-          className="w-full min-w-0 max-w-full rounded-[12px] border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-2 font-mono text-xs text-[#F8FAFC] sm:w-auto"
+          className="min-h-[44px] w-full min-w-0 max-w-full rounded-[12px] border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-2 font-mono text-xs text-[#F8FAFC] sm:min-h-[38px] sm:w-auto"
         >
           {levels.map((l) => (
             <option key={l.id} value={l.id}>

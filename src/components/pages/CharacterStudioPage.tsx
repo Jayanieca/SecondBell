@@ -588,14 +588,14 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
 
       {/* TOP CHAMBER BAR: Left (Logo + Back + Title) | Centre (01..05 Steps) | Right (Audio / Edit Actions) */}
       <header className="relative z-30 border-b border-[#A8B3CF]/10 bg-[#050916]/65 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           {/* Top Left */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={handleCancelChanges}
               aria-label="Exit Character Studio"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#A8B3CF]/20 bg-[#0B1328]/80 px-2.5 text-xs font-medium text-[#A8B3CF] transition-colors hover:border-[#22D3EE]/60 hover:text-[#F8FAFC]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#A8B3CF]/20 bg-[#0B1328]/80 px-2.5 text-xs font-medium text-[#A8B3CF] transition-colors hover:border-[#22D3EE]/60 hover:text-[#F8FAFC] sm:h-9"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Back</span>
@@ -617,7 +617,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
           {/* Top Centre: Minimalist 5-Step Progress Indicator */}
           <nav
             aria-label="Character creation progress"
-            className="order-3 flex w-full items-center justify-center gap-1 overflow-x-auto pt-1 lg:order-2 lg:w-auto lg:pt-0"
+            className="order-3 flex w-full items-center justify-start gap-1 overflow-x-auto pt-1 min-[520px]:justify-center lg:order-2 lg:w-auto lg:pt-0"
           >
             {STUDIO_STEPS.map((s) => {
               const active = step === s.id;
@@ -628,7 +628,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                   type="button"
                   onClick={() => validateAndGoToStep(s.id)}
                   aria-current={active ? 'step' : undefined}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-all ${
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-all ${
                     active
                       ? 'bg-[#142343] text-[#64F4C3] ring-1 ring-[#64F4C3]/50'
                       : completed
@@ -649,17 +649,17 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
               <button
                 type="button"
                 onClick={handleSaveChangesNow}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#64F4C3] px-3 text-xs font-bold text-[#050A14] transition-colors hover:bg-[#8BF8D4]"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#64F4C3] px-3 text-xs font-bold text-[#050A14] transition-colors hover:bg-[#8BF8D4] sm:h-9"
               >
                 <Save className="h-3.5 w-3.5" />
-                <span>Save Changes</span>
+                <span>Save</span>
               </button>
             )}
             <button
               type="button"
               onClick={toggleSound}
               aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-9 sm:w-9 ${
                 soundEnabled
                   ? 'border-[#64F4C3]/55 bg-[#0E1628]/85 text-[#64F4C3]'
                   : 'border-[#A8B3CF]/20 bg-[#0A1124]/75 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -672,7 +672,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
       </header>
 
       {/* MAIN STUDIO WORKSPACE */}
-      <main className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center px-4 py-4 sm:px-6 lg:py-6">
+      <main className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center px-3 py-3 sm:px-6 sm:py-4 lg:py-6">
         {/* ============================================================
             STEP 1 & STEP 2: 3-ZONE DESKTOP CHAMBER + DEDICATED MOBILE LAYOUT
            ============================================================ */}
@@ -812,15 +812,19 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
               )}
             </aside>
 
-            {/* CENTRE: Large Interactive Character Stage (55-70% height) */}
-            <section className="relative flex flex-col items-center justify-center">
+            {/* CENTRE: Large Interactive Character Stage (pinned cleanly on mobile Step 2) */}
+            <section
+              className={`relative flex flex-col items-center justify-center ${
+                step === 2 ? 'sticky top-0 z-20 bg-[#040814]/80 py-1 backdrop-blur-md lg:static lg:bg-transparent lg:py-0 lg:backdrop-blur-none' : ''
+              }`}
+            >
               {step === 1 && (
-                <div className="relative flex w-full items-center justify-center">
+                <div className="relative flex w-full items-center justify-center gap-1">
                   <button
                     type="button"
                     aria-label="Previous archetype"
                     onClick={() => handleCycleArchetype(-1)}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#A8B3CF]/25 bg-[#080E1F]/80 text-[#F8FAFC] backdrop-blur-md transition-colors hover:border-[#64F4C3] hover:text-[#64F4C3]"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#A8B3CF]/25 bg-[#080E1F]/80 text-[#F8FAFC] backdrop-blur-md transition-colors hover:border-[#64F4C3] hover:text-[#64F4C3] sm:h-10 sm:w-10"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -854,7 +858,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                     type="button"
                     aria-label="Next archetype"
                     onClick={() => handleCycleArchetype(1)}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#A8B3CF]/25 bg-[#080E1F]/80 text-[#F8FAFC] backdrop-blur-md transition-colors hover:border-[#64F4C3] hover:text-[#64F4C3]"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#A8B3CF]/25 bg-[#080E1F]/80 text-[#F8FAFC] backdrop-blur-md transition-colors hover:border-[#64F4C3] hover:text-[#64F4C3] sm:h-10 sm:w-10"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -883,6 +887,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                   pulseKey={pulseKey}
                   previewingLockedName={lockedPreviewItem?.name ?? null}
                   onClearLockedPreview={() => setPreviewLockedId(null)}
+                  compactMobile
                 />
               )}
             </section>
@@ -983,7 +988,8 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                   <button
                     type="button"
                     onClick={() => setMobileSheetOpen((o) => !o)}
-                    className="mb-2 flex w-full items-center justify-between text-xs font-semibold text-[#F8FAFC]"
+                    aria-expanded={mobileSheetOpen}
+                    className="mb-2 flex min-h-[40px] w-full items-center justify-between text-xs font-semibold text-[#F8FAFC]"
                   >
                     <span>Customise Appearance</span>
                     <span className="inline-flex items-center gap-1 text-[#64F4C3]">
@@ -1409,14 +1415,14 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
 
       {/* BOTTOM BAR (Steps 1–4): Randomise, Undo, Reset, Previous, Continue */}
       {step < 5 && (
-        <footer className="relative z-30 border-t border-[#A8B3CF]/10 bg-[#050916]/75 backdrop-blur-md">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6">
+        <footer className="relative z-30 border-t border-[#A8B3CF]/10 bg-[#050916]/85 backdrop-blur-md">
+          <div className="mx-auto flex max-w-[1440px] flex-col gap-2.5 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">
             {/* Subtle Appearance Controls */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-start">
               <button
                 type="button"
                 onClick={handleRandomise}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#A8B3CF]/18 bg-[#0A1124]/80 px-3 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#22D3EE]/60 hover:text-[#F8FAFC]"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#A8B3CF]/18 bg-[#0A1124]/80 px-3 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#22D3EE]/60 hover:text-[#F8FAFC] sm:h-9"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[#22D3EE]" />
                 <span>Randomise</span>
@@ -1426,7 +1432,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                 type="button"
                 disabled={undoStack.length === 0}
                 onClick={handleUndo}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#A8B3CF]/18 bg-[#0A1124]/80 px-3 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#22D3EE]/60 hover:text-[#F8FAFC] disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#A8B3CF]/18 bg-[#0A1124]/80 px-3 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#22D3EE]/60 hover:text-[#F8FAFC] disabled:pointer-events-none disabled:opacity-40 sm:h-9"
               >
                 <Undo2 className="h-3.5 w-3.5" />
                 <span>Undo</span>
@@ -1435,7 +1441,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
               <button
                 type="button"
                 onClick={handleResetAppearance}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[#A8B3CF] transition-colors hover:bg-[#0D1730] hover:text-[#F8FAFC]"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[#A8B3CF] transition-colors hover:bg-[#0D1730] hover:text-[#F8FAFC] sm:h-9"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset</span>
@@ -1453,7 +1459,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
             </div>
 
             {/* Step Navigation */}
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
               <button
                 type="button"
                 disabled={step === 1}
@@ -1461,7 +1467,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
                   playClick();
                   setStep((s) => Math.max(1, s - 1));
                 }}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#A8B3CF]/20 bg-[#0A1124]/80 px-4 text-xs font-semibold text-[#F8FAFC] transition-colors hover:border-[#22D3EE]/60 disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#A8B3CF]/20 bg-[#0A1124]/80 px-4 text-xs font-semibold text-[#F8FAFC] transition-colors hover:border-[#22D3EE]/60 disabled:pointer-events-none disabled:opacity-40 sm:h-10"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Previous</span>
@@ -1470,7 +1476,7 @@ export function CharacterStudioPage({ user, onSaveProfile }: CharacterStudioPage
               <button
                 type="button"
                 onClick={handleStepNext}
-                className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#64F4C3] to-[#22D3EE] px-5 text-xs font-bold text-[#050A14] shadow-[0_8px_22px_-8px_rgba(100,244,195,0.6)] transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#64F4C3] to-[#22D3EE] px-5 text-xs font-bold text-[#050A14] shadow-[0_8px_22px_-8px_rgba(100,244,195,0.6)] transition-transform hover:-translate-y-0.5 active:scale-[0.98] sm:h-10"
               >
                 <span>{step === 4 ? 'Reveal Character' : 'Continue'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />

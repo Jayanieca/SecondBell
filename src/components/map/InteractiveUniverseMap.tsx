@@ -80,6 +80,7 @@ export const InteractiveUniverseMap = forwardRef<
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pointerStartRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartZoomRef = useRef<number>(1);
   const didDragRef = useRef<boolean>(false);
@@ -287,7 +288,9 @@ export const InteractiveUniverseMap = forwardRef<
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pt = { x: e.clientX, y: e.clientY };
+    pointersRef.current.set(e.pointerId, pt);
+    pointerStartRef.current.set(e.pointerId, pt);
     didDragRef.current = false;
 
     if (pointersRef.current.size === 1) {
@@ -307,7 +310,10 @@ export const InteractiveUniverseMap = forwardRef<
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointersRef.current.size === 1) {
-      if (Math.hypot(dx, dy) > 3) didDragRef.current = true;
+      const startPt = pointerStartRef.current.get(e.pointerId);
+      if (startPt && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 8) {
+        didDragRef.current = true;
+      }
       setCamera((prev) => clampPan(prev.x + dx, prev.y + dy, prev.zoom));
     } else if (pointersRef.current.size === 2 && pinchStartDistRef.current) {
       const pts = [...pointersRef.current.values()];
@@ -321,6 +327,7 @@ export const InteractiveUniverseMap = forwardRef<
 
   const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     pointersRef.current.delete(e.pointerId);
+    pointerStartRef.current.delete(e.pointerId);
     if (pointersRef.current.size < 2) {
       pinchStartDistRef.current = null;
     }

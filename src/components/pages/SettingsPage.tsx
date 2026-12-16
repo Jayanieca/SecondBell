@@ -53,11 +53,11 @@ export function SettingsPage({
       </div>
 
       {/* Profile Overview */}
-      <section className="sb-card flex flex-wrap items-center justify-between gap-4 p-6">
-        <div className="flex items-center gap-4">
+      <section className="sb-card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center gap-3.5 sm:gap-4 min-w-0">
           <PlayerAvatar user={user} size="lg" showBadge />
-          <div>
-            <h2 className="text-xl font-bold text-[#F8FAFC]">{user.name}</h2>
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-[#F8FAFC] break-words">{user.name}</h2>
             <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
               Career Goal: <strong className="text-[#F8FAFC]">{user.role}</strong>
             </p>
@@ -71,14 +71,14 @@ export function SettingsPage({
           </div>
         </div>
 
-        <Button variant="secondary" onClick={() => navigate('/character')}>
+        <Button variant="secondary" className="w-full sm:w-auto" onClick={() => navigate('/character')}>
           <Sparkles className="h-4 w-4 text-[#22D3EE]" />
           Customize Character
         </Button>
       </section>
 
       {/* Career & Accessibility Preferences */}
-      <section className="sb-card space-y-5 p-6">
+      <section className="sb-card space-y-5 p-4 sm:p-6">
         <h2 className="text-lg font-bold text-[#F8FAFC]">Learning & Accessibility</h2>
 
         <label className="block text-sm font-medium text-[#F8FAFC]">
@@ -90,7 +90,7 @@ export function SettingsPage({
               onUpdateUser((prev) => ({ ...prev, role }));
               showToast('Career goal updated', role, 'info');
             }}
-            className="mt-1.5 w-full rounded-[12px] border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2.5 text-sm text-[#F8FAFC]"
+            className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2.5 text-sm text-[#F8FAFC]"
           >
             {roles.map((r) => (
               <option key={r} value={r}>
@@ -101,7 +101,7 @@ export function SettingsPage({
         </label>
 
         <div className="space-y-3">
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#A8B3CF]/15 bg-[#17223B]/50 p-3.5 text-sm">
+          <label className="flex min-h-[52px] cursor-pointer items-start gap-3 rounded-xl border border-[#A8B3CF]/15 bg-[#17223B]/50 p-3.5 text-sm">
             <input
               type="checkbox"
               checked={user.preferences.defaultTimedQuiz}
@@ -198,9 +198,9 @@ export function SettingsPage({
       </section>
 
       {/* Account Readiness & Local Data */}
-      <section className="sb-card space-y-4 p-6">
+      <section className="sb-card space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-2 text-sm font-semibold text-[#22D3EE]">
-          <Shield className="h-4 w-4" />
+          <Shield className="h-4 w-4 shrink-0" />
           <span>Data & Authentication Architecture</span>
         </div>
         <p className="m-0 text-xs text-[#A8B3CF]">
@@ -209,12 +209,12 @@ export function SettingsPage({
             : 'In Guest mode, SECOND BELL stores your progress locally in this browser. Sign in anytime from the header or sidebar to back up and synchronise your progress to Cloud Firestore.'}
         </p>
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Button variant="secondary" onClick={handleExportJson}>
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-2">
+          <Button variant="secondary" className="w-full sm:w-auto" onClick={handleExportJson}>
             <Download className="h-4 w-4" />
             Export Profile JSON
           </Button>
-          <Button variant="danger" onClick={() => setConfirmResetOpen(true)}>
+          <Button variant="danger" className="w-full sm:w-auto" onClick={() => setConfirmResetOpen(true)}>
             <Trash2 className="h-4 w-4" />
             Reset Local Progress
           </Button>

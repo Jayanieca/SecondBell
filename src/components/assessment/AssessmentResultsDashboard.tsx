@@ -109,13 +109,13 @@ export function AssessmentResultsDashboard({
   return (
     <div className="space-y-8 pb-10">
       {/* Header Summary Banner */}
-      <section className="sb-card p-6 sm:p-8">
+      <section className="sb-card min-w-0 p-4 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
+          <div className="min-w-0 max-w-2xl">
             <div className="text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
               Unified Results & Personalised Roadmap · {blueprint.displayName}
             </div>
-            <h1 className="mt-1.5 text-3xl font-bold text-[#F8FAFC]">
+            <h1 className="mt-1.5 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
               What You Know & Your Next Steps
             </h1>
             <p className="mt-2 mb-0 text-sm text-[#A8B3CF]">
@@ -125,7 +125,7 @@ export function AssessmentResultsDashboard({
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex w-full flex-wrap gap-2.5 sm:w-auto">
             <ContinueAdventureButton
               user={user}
               labelOverride="Begin My Personalised Journey"
@@ -151,7 +151,7 @@ export function AssessmentResultsDashboard({
 
       {/* A & B: SKILL PROFILE RADAR + ROLE REQUIREMENT COVERAGE */}
       <div className="grid gap-6 lg:grid-cols-[1.25fr_0.9fr]">
-        <section className="sb-card p-6">
+        <section className="sb-card min-w-0 p-4 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
@@ -475,7 +475,7 @@ export function AssessmentResultsDashboard({
               </h2>
             </div>
 
-            <div className="flex items-center gap-1 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] p-1">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] p-1">
               {(
                 [
                   { id: 'incorrect', label: 'Incorrect' },
@@ -487,7 +487,7 @@ export function AssessmentResultsDashboard({
                   key={tab.id}
                   type="button"
                   onClick={() => setReviewFilter(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[32px] ${
                     reviewFilter === tab.id
                       ? 'bg-[#17223B] text-[#64F4C3]'
                       : 'text-[#A8B3CF] hover:text-[#F8FAFC]'

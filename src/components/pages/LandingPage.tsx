@@ -86,25 +86,25 @@ export function LandingPage({ user }: LandingPageProps) {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-[58vh] bg-gradient-to-b from-[#040814]/82 via-[#040814]/45 to-transparent lg:hidden"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-[68vh] bg-gradient-to-b from-[#040814]/86 via-[#040814]/52 to-transparent lg:hidden"
       />
 
       {/* SECTION 1 — MINIMALIST HERO */}
       <section
         id="hero"
         aria-label="SECOND BELL hero"
-        className="relative z-10 flex min-h-[100svh] w-full items-start pt-24 pb-16 lg:items-center lg:pt-20 lg:pb-12"
+        className="relative z-10 flex min-h-[100svh] w-full items-start pt-20 pb-14 sm:pt-24 sm:pb-16 lg:items-center lg:pt-20 lg:pb-12"
       >
-        <div className="mx-auto grid w-full max-w-[1400px] items-center px-5 sm:px-8 lg:grid-cols-[46fr_54fr]">
+        <div className="mx-auto grid w-full max-w-[1400px] items-center px-4 sm:px-8 lg:grid-cols-[46fr_54fr]">
           <motion.div
             style={reducedMotion ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
-            className="pointer-events-auto relative z-10 max-w-[560px]"
+            className="pointer-events-auto relative z-10 w-full max-w-[560px]"
           >
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: wordmarkDelay, ease: [0.16, 1, 0.3, 1] }}
-              className="font-mono text-[11px] font-semibold uppercase tracking-[0.28em] text-[#64F4C3] sm:text-xs"
+              className="font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-[#64F4C3] sm:text-xs sm:tracking-[0.28em]"
             >
               THE ADVENTURE OF LEARNING
             </motion.div>
@@ -114,7 +114,7 @@ export function LandingPage({ user }: LandingPageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: wordmarkDelay + 0.06, ease: [0.16, 1, 0.3, 1] }}
               className="mt-3 font-[family-name:var(--font-display)] font-extrabold tracking-[0.04em] leading-[0.98]"
-              style={{ fontSize: 'clamp(2.65rem, 5.2vw, 4.45rem)' }}
+              style={{ fontSize: 'clamp(2.35rem, 5.2vw, 4.45rem)' }}
             >
               <span className="sb-wordmark-metallic">SECOND</span>{' '}
               <span className="text-[#64F4C3] drop-shadow-[0_0_26px_rgba(100,244,195,0.28)]">
@@ -133,7 +133,7 @@ export function LandingPage({ user }: LandingPageProps) {
               initial={reducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.52, delay: taglineDelay, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-5 mb-0 font-[family-name:var(--font-display)] text-[1.45rem] font-semibold leading-[1.22] tracking-tight text-[#F8FAFC] sm:text-[1.85rem] lg:text-[2.05rem]"
+              className="mt-5 mb-0 font-[family-name:var(--font-display)] text-[1.35rem] font-semibold leading-[1.22] tracking-tight text-[#F8FAFC] sm:text-[1.85rem] lg:text-[2.05rem]"
             >
               Don&apos;t just learn skills.{' '}
               <span className="sb-gradient-text font-bold">Level up</span> through them.
@@ -153,7 +153,7 @@ export function LandingPage({ user }: LandingPageProps) {
               initial={reducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.48, delay: ctaDelay, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-8 flex flex-wrap items-center gap-3.5"
+              className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5"
             >
               <button
                 type="button"
@@ -162,7 +162,7 @@ export function LandingPage({ user }: LandingPageProps) {
                   navigate(primaryDestination);
                 }}
                 onMouseEnter={() => playHover()}
-                className="group relative inline-flex shrink-0 items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap rounded-[14px] bg-gradient-to-r from-[#64F4C3] via-[#45E9C8] to-[#22D3EE] px-6 py-3.5 text-sm font-bold text-[#050A14] shadow-[0_12px_32px_-8px_rgba(100,244,195,0.58)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-[0_16px_38px_-6px_rgba(34,211,238,0.65)] active:translate-y-0 active:scale-[0.98] sm:px-7 sm:text-base"
+                className="group relative inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap rounded-[14px] bg-gradient-to-r from-[#64F4C3] via-[#45E9C8] to-[#22D3EE] px-6 py-3.5 text-sm font-bold text-[#050A14] shadow-[0_12px_32px_-8px_rgba(100,244,195,0.58)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-[0_16px_38px_-6px_rgba(34,211,238,0.65)] active:translate-y-0 active:scale-[0.98] sm:w-auto sm:px-7 sm:text-base"
               >
                 <span
                   aria-hidden="true"
@@ -179,7 +179,7 @@ export function LandingPage({ user }: LandingPageProps) {
                   navigate('/worlds');
                 }}
                 onMouseEnter={() => playHover()}
-                className="group inline-flex shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[14px] border border-[#22D3EE]/55 bg-[#060C1C]/40 px-6 py-3.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-sm transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-[#64F4C3] hover:bg-[#0D1A35]/60 hover:shadow-[0_0_26px_-6px_rgba(100,244,195,0.45)] active:translate-y-0 active:scale-[0.98] sm:text-base"
+                className="group inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[14px] border border-[#22D3EE]/55 bg-[#060C1C]/55 px-6 py-3.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-sm transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-[#64F4C3] hover:bg-[#0D1A35]/60 hover:shadow-[0_0_26px_-6px_rgba(100,244,195,0.45)] active:translate-y-0 active:scale-[0.98] sm:w-auto sm:text-base"
               >
                 <Compass className="h-4 w-4 text-[#64F4C3] transition-transform duration-300 group-hover:rotate-45" />
                 <span>Explore Worlds</span>
@@ -240,18 +240,18 @@ export function LandingPage({ user }: LandingPageProps) {
         aria-label="Explore platform destinations"
         className="relative z-10 border-t border-[#A8B3CF]/10 bg-[#040813]/96 py-10"
       >
-        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-5 sm:px-8">
+        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
           <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#A8B3CF]/70">
             Navigate SECOND BELL
           </span>
 
-          <nav aria-label="Secondary discovery links" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <nav aria-label="Secondary discovery links" className="grid w-full grid-cols-2 gap-x-4 gap-y-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-x-6">
             {DISCOVERY_LINKS.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 onClick={() => playClick()}
-                className="text-sm font-medium text-[#CBD5E1] transition-colors hover:text-[#64F4C3]"
+                className="inline-flex min-h-[36px] items-center text-sm font-medium text-[#CBD5E1] transition-colors hover:text-[#64F4C3]"
               >
                 {item.label}
               </Link>

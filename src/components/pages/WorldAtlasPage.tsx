@@ -230,31 +230,35 @@ export function WorldAtlasPage({
         onCameraChange={handleCameraChange}
       />
 
-      {/* TOP LEFT: Minimal Location, Active World & Career Route Filter */}
-      <div className="pointer-events-none absolute top-3 left-3 right-3 z-30 flex items-start justify-between gap-3 sm:right-auto">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border border-[#A8B3CF]/20 bg-[#070C18]/88 px-3 py-2 backdrop-blur-md">
+      {/* TOP BAR: Location, Active World, Career Filter + Mobile List View Toggle */}
+      <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex items-start justify-between gap-2 sm:right-auto">
+        <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#A8B3CF]/20 bg-[#070C18]/90 px-2.5 py-2 backdrop-blur-md sm:flex-initial sm:px-3">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#A8B3CF]/20 px-2.5 py-1 text-xs font-medium text-[#F8FAFC] whitespace-nowrap shrink-0 hover:border-[#64F4C3]"
+            aria-label="Back to Dashboard"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#A8B3CF]/20 px-2.5 text-xs font-medium whitespace-nowrap text-[#F8FAFC] hover:border-[#64F4C3] sm:h-8"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Dashboard</span>
           </button>
 
-          <div className="min-w-0">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[#64F4C3]">
-              You are in {currentTheme.name}
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-mono text-[10px] uppercase tracking-wider text-[#64F4C3]">
+              In {currentTheme.name}
             </div>
             <div className="truncate text-xs font-semibold text-[#F8FAFC]">
-              Selected: {selectedTheme.name} · {user.role}
+              {selectedTheme.name}
+              <span className="hidden sm:inline"> · {user.role}</span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => setHighlightRouteOnly((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            aria-label="Filter career route"
+            aria-pressed={highlightRouteOnly}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:h-8 ${
               highlightRouteOnly
                 ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
                 : 'border-[#A8B3CF]/20 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -263,6 +267,18 @@ export function WorldAtlasPage({
             <Route className="h-3.5 w-3.5" />
             <span className="hidden md:inline">Career Route</span>
           </button>
+
+          {!isTravelling && (
+            <button
+              type="button"
+              onClick={() => handleToggleViewMode('list')}
+              aria-label="Switch to world list view"
+              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-[#A8B3CF]/25 bg-[#0D162B] px-2.5 text-xs font-semibold whitespace-nowrap text-[#F8FAFC] hover:border-[#64F4C3] sm:hidden"
+            >
+              <LayoutGrid className="h-3.5 w-3.5 text-[#22D3EE]" />
+              <span>List</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -338,7 +354,7 @@ export function WorldAtlasPage({
 
       {/* RIGHT SIDEBAR (Desktop) / BOTTOM SHEET (Mobile) — Auto-hidden during active travel */}
       {!isTravelling && inspectorOpen && selectedSnapshot && (
-        <div className="pointer-events-auto absolute right-3 bottom-16 left-3 z-[25] lg:top-20 lg:bottom-auto lg:left-auto lg:w-[356px]">
+        <div className="pointer-events-auto absolute right-3 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] left-3 z-[25] lg:top-20 lg:bottom-auto lg:left-auto lg:w-[356px]">
           <WorldInspectorPanel
             snapshot={selectedSnapshot}
             user={user}
@@ -451,8 +467,48 @@ export function WorldAtlasPage({
         </div>
       )}
 
+      {/* MOBILE QUICK ZOOM + CENTRE PILL (when inspector closed on < sm) */}
+      {!isTravelling && !inspectorOpen && (
+        <div className="pointer-events-none absolute right-3 bottom-[calc(8.75rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-1 sm:hidden">
+          <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-[#A8B3CF]/25 bg-[#070C18]/92 p-1 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomIn()}
+              aria-label="Zoom in"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#F8FAFC] hover:bg-[#17223B]"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomOut()}
+              aria-label="Zoom out"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#F8FAFC] hover:bg-[#17223B]"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => mapRef.current?.centreOnPlayer()}
+              aria-label="Centre on explorer"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#64F4C3] hover:bg-[#17223B]"
+            >
+              <Crosshair className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => mapRef.current?.fitCamera()}
+              aria-label="Reset camera"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#22D3EE] hover:bg-[#17223B]"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* BOTTOM CENTRE: Primary Adventure CTA (or Skip Travel during animation) */}
-      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex items-center justify-center">
+      <div className="pointer-events-none absolute right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 z-30 flex items-center justify-center lg:bottom-3">
         {isTravelling ? (
           <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-[#FBBF24]/40 bg-[#070C18]/92 px-4 py-2 backdrop-blur-md">
             <Sparkles className="h-4 w-4 text-[#FBBF24]" />
@@ -462,13 +518,13 @@ export function WorldAtlasPage({
             <button
               type="button"
               onClick={() => mapRef.current?.skipTravel()}
-              className="rounded-lg border border-[#FBBF24]/45 bg-[#17223B] px-2.5 py-1 font-mono text-xs font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
+              className="min-h-[36px] rounded-lg border border-[#FBBF24]/45 bg-[#17223B] px-2.5 py-1 font-mono text-xs font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
             >
               Skip Travel
             </button>
           </div>
         ) : (
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#A8B3CF]/22 bg-[#070C18]/90 p-1.5 backdrop-blur-md">
+          <div className="pointer-events-auto flex max-w-full flex-nowrap items-center justify-start gap-1.5 overflow-x-auto rounded-xl border border-[#A8B3CF]/22 bg-[#070C18]/92 p-1.5 backdrop-blur-md sm:flex-wrap sm:justify-center sm:gap-2">
             <Button
               variant="secondary"
               size="sm"
@@ -477,7 +533,7 @@ export function WorldAtlasPage({
             >
               <Play className="h-3.5 w-3.5 text-[#64F4C3]" />
               <span>
-                Travel to {nextEligibleQuestId} ({recommendedTheme.name.split(' ')[0]})
+                Go to {nextEligibleQuestId} ({recommendedTheme.name.split(' ')[0]})
               </span>
             </Button>
             <ContinueAdventureButton size="sm" compact />
@@ -486,7 +542,7 @@ export function WorldAtlasPage({
               <button
                 type="button"
                 onClick={() => setInspectorOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#A8B3CF]/25 px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] whitespace-nowrap shrink-0 hover:border-[#64F4C3]"
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#A8B3CF]/25 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#F8FAFC] hover:border-[#64F4C3]"
               >
                 <PanelRightOpen className="h-3.5 w-3.5 text-[#22D3EE]" />
                 <span>Inspect</span>
@@ -511,7 +567,7 @@ export function WorldAtlasPage({
 
       {/* BOTTOM RIGHT: Camera Zoom, Centre, Recommended, Fullscreen, View Toggle */}
       {!isTravelling && (
-        <div className="pointer-events-none absolute right-3 bottom-16 z-20 hidden items-center gap-1.5 sm:flex lg:bottom-3">
+        <div className="pointer-events-none absolute right-3 bottom-[calc(8.75rem+env(safe-area-inset-bottom))] z-20 hidden items-center gap-1.5 sm:flex lg:bottom-3">
           <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-[#A8B3CF]/22 bg-[#070C18]/90 p-1.5 backdrop-blur-md">
             <button
               type="button"
@@ -596,18 +652,6 @@ export function WorldAtlasPage({
             </button>
           </div>
         </div>
-      )}
-
-      {/* Quick Mobile List Toggle */}
-      {!isTravelling && (
-        <button
-          type="button"
-          onClick={() => handleToggleViewMode('list')}
-          className="pointer-events-auto absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-xl border border-[#A8B3CF]/25 bg-[#070C18]/90 px-3 py-2 text-xs font-semibold text-[#F8FAFC] whitespace-nowrap shrink-0 sm:hidden"
-        >
-          <LayoutGrid className="h-3.5 w-3.5 text-[#22D3EE]" />
-          <span>List</span>
-        </button>
       )}
     </div>
   );

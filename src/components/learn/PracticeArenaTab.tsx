@@ -78,6 +78,7 @@ export function PracticeArenaTab({
   const runtimeInfo = useMemo(() => classifyLevelRuntime(level), [level]);
 
   const [activeIdx, setActiveIdx] = useState(0);
+  const [mobilePane, setMobilePane] = useState<'prompt' | 'editor'>('editor');
   const [responses, setResponses] = useState<Record<string, string>>({});
   const [isRunning, setIsRunning] = useState(false);
   const [execResult, setExecResult] = useState<ExecutionBatchResult | null>(null);
@@ -151,6 +152,7 @@ export function PracticeArenaTab({
   };
 
   const handleRunOrSubmit = async (runTests: boolean) => {
+    if (isRunning) return;
     if (currentResponse.trim().length < 4) {
       showToast(
         'Enter an attempt first',
@@ -302,7 +304,7 @@ export function PracticeArenaTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap">
           {level.practice.map((ex, idx) => {
             const done = completedIndices.includes(idx);
             const active = activeIdx === idx;
@@ -314,7 +316,7 @@ export function PracticeArenaTab({
                   setActiveIdx(idx);
                   setExecResult(null);
                 }}
-                className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] ${
                   active
                     ? 'border-[#22D3EE] bg-[#17223B] text-[#F8FAFC]'
                     : 'border-[#A8B3CF]/20 bg-[#080D1A]/60 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -344,9 +346,47 @@ export function PracticeArenaTab({
       )}
 
       {activeExercise && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* Prompt, Input/Expected Output, Hint & Gated Solution */}
-          <div className="sb-card space-y-5 p-6">
+        <>
+          <div
+            role="tablist"
+            aria-label="Practice workspace view"
+            className="flex items-center gap-2 lg:hidden"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === 'prompt'}
+              onClick={() => setMobilePane('prompt')}
+              className={`min-h-[44px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs font-semibold transition-colors ${
+                mobilePane === 'prompt'
+                  ? 'border-[#64F4C3] bg-[#17223B] text-[#64F4C3]'
+                  : 'border-[#A8B3CF]/20 bg-[#0B1222] text-[#A8B3CF]'
+              }`}
+            >
+              Problem &amp; Hints
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === 'editor'}
+              onClick={() => setMobilePane('editor')}
+              className={`min-h-[44px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs font-semibold transition-colors ${
+                mobilePane === 'editor'
+                  ? 'border-[#22D3EE] bg-[#17223B] text-[#22D3EE]'
+                  : 'border-[#A8B3CF]/20 bg-[#0B1222] text-[#A8B3CF]'
+              }`}
+            >
+              Code Editor
+            </button>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            {/* Prompt, Input/Expected Output, Hint & Gated Solution */}
+            <div
+              className={`sb-card min-w-0 space-y-5 p-4 sm:p-6 ${
+                mobilePane === 'prompt' ? 'block' : 'hidden lg:block'
+              }`}
+            >
             <div>
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#A8B3CF]">
                 <span className="font-semibold text-[#64F4C3]">
@@ -377,15 +417,15 @@ export function PracticeArenaTab({
                       key={tIdx}
                       className="rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A]/75 px-3.5 py-2.5 font-mono text-xs"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[#A8B3CF]">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 break-words text-[#A8B3CF]">
                           in: <strong className="text-[#F8FAFC]">{test.input || '(empty)'}</strong>
                         </span>
-                        <span className="text-[#64F4C3]">→ {test.expected}</span>
+                        <span className="min-w-0 break-words text-[#64F4C3]">→ {test.expected}</span>
                       </div>
                       {res && (
-                        <div className="mt-1.5 flex items-center justify-between border-t border-[#A8B3CF]/10 pt-1 text-[11px]">
-                          <span className="text-[#A8B3CF]">
+                        <div className="mt-1.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[#A8B3CF]/10 pt-1 text-[11px]">
+                          <span className="min-w-0 break-words text-[#A8B3CF]">
                             actual: <span className="text-[#F8FAFC]">{res.actual || '(empty)'}</span>
                           </span>
                           <span
@@ -496,7 +536,11 @@ export function PracticeArenaTab({
           </div>
 
           {/* Right: CodeMirror Editor or NonCoding Panel */}
-          <div className="sb-card flex flex-col justify-between space-y-4 p-6">
+          <div
+            className={`sb-card min-w-0 flex-col justify-between space-y-4 p-4 sm:p-6 ${
+              mobilePane === 'editor' ? 'flex' : 'hidden lg:flex'
+            }`}
+          >
             {runtimeInfo.runtimeKind === 'non-coding' ? (
               <NonCodingTaskPanel
                 level={level}
@@ -548,7 +592,7 @@ export function PracticeArenaTab({
                         </pre>
                       )}
                       {execResult.stderr && (
-                        <div className="text-[#FDA4AF]">{execResult.stderr}</div>
+                        <div className="break-words text-[#FDA4AF]">{execResult.stderr}</div>
                       )}
                       {execResult.previewHtml && (
                         <iframe
@@ -606,7 +650,8 @@ export function PracticeArenaTab({
               </>
             )}
           </div>
-        </div>
+          </div>
+        </>
       )}
 
       {level.id === 'P1' && (

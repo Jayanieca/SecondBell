@@ -325,10 +325,12 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
 
     const containerRef = useRef<HTMLDivElement | null>(null);
     const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+    const pointerStartRef = useRef<Map<number, { x: number; y: number }>>(new Map());
     const pinchStartDistRef = useRef<number | null>(null);
     const pinchStartZoomRef = useRef<number>(1);
     const didDragRef = useRef<boolean>(false);
     const [isDragging, setIsDragging] = useState(false);
+    const [touchPanLocked, setTouchPanLocked] = useState(false);
 
     const [camera, setCamera] = useState<{ x: number; y: number; zoom: number }>({
       x: 0,
@@ -488,8 +490,13 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
 
     const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
       if ((e.target as HTMLElement).closest('button')) return;
+      if (e.pointerType === 'touch' && !touchPanLocked && camera.zoom <= 1.02) {
+        return;
+      }
       e.currentTarget.setPointerCapture(e.pointerId);
-      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const pt = { x: e.clientX, y: e.clientY };
+      pointersRef.current.set(e.pointerId, pt);
+      pointerStartRef.current.set(e.pointerId, pt);
       didDragRef.current = false;
 
       if (pointersRef.current.size === 1) {
@@ -509,7 +516,10 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
       pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (pointersRef.current.size === 1) {
-        if (Math.hypot(dx, dy) > 3) didDragRef.current = true;
+        const startPt = pointerStartRef.current.get(e.pointerId);
+        if (startPt && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 8) {
+          didDragRef.current = true;
+        }
         setCamera((prev) => clampPan(prev.x + dx, prev.y + dy, prev.zoom));
       } else if (pointersRef.current.size === 2 && pinchStartDistRef.current) {
         const pts = [...pointersRef.current.values()];
@@ -523,6 +533,7 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
 
     const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
       pointersRef.current.delete(e.pointerId);
+      pointerStartRef.current.delete(e.pointerId);
       if (pointersRef.current.size < 2) pinchStartDistRef.current = null;
       if (pointersRef.current.size === 0) setIsDragging(false);
     };
@@ -563,8 +574,8 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
         {/* Regional Interactive Canvas */}
         <div className="sb-card relative overflow-hidden">
           {/* Compact Top Legend & Camera Controls */}
-          <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[#A8B3CF]/15 bg-[#070C18]/90 px-4 py-2.5 text-[11px] text-[#A8B3CF] backdrop-blur-md">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[#A8B3CF]/15 bg-[#070C18]/90 px-3 py-2.5 text-[11px] text-[#A8B3CF] backdrop-blur-md sm:px-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1 text-[#F8FAFC]">
                 <Compass className="h-3.5 w-3.5 text-[#7DD3FC]" /> Learning
               </span>
@@ -575,39 +586,51 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
                 <Flag className="h-3.5 w-3.5 text-[#FBBF24]" /> Checkpoint
               </span>
               <span className="inline-flex items-center gap-1 text-[#F8FAFC]">
-                <Swords className="h-3.5 w-3.5 text-[#C084FC]" /> Boss Battle
+                <Swords className="h-3.5 w-3.5 text-[#C084FC]" /> Boss
               </span>
               <span className="inline-flex items-center gap-1 text-[#F8FAFC]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#64F4C3]" /> Completed
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#64F4C3]" /> Done
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {isTravelling && (
                 <button
                   type="button"
                   onClick={skipTravel}
-                  className="mr-1 rounded-lg border border-[#FBBF24]/45 bg-[#17223B] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
+                  className="min-h-[36px] rounded-lg border border-[#FBBF24]/45 bg-[#17223B] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
                 >
                   Skip Travel
                 </button>
               )}
               <button
                 type="button"
+                onClick={() => setTouchPanLocked((v) => !v)}
+                aria-pressed={touchPanLocked}
+                className={`min-h-[36px] rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold lg:hidden ${
+                  touchPanLocked
+                    ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
+                    : 'border-[#A8B3CF]/20 text-[#A8B3CF]'
+                }`}
+              >
+                {touchPanLocked ? 'Panning On' : 'Pan Map'}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   const lm = LEVEL_LANDMARKS[characterNodeId];
                   if (lm) focusPoint(lm.coords, 1.12);
                 }}
-                className="rounded-lg border border-[#A8B3CF]/20 px-2 py-1 font-mono text-[11px] text-[#F8FAFC] hover:border-[#64F4C3]"
+                className="min-h-[36px] rounded-lg border border-[#A8B3CF]/20 px-2.5 py-1 font-mono text-[11px] text-[#F8FAFC] hover:border-[#64F4C3]"
               >
-                Centre Player
+                Centre
               </button>
               <button
                 type="button"
                 onClick={() => {
                   if (recommendedInWorld) travelToLevel(recommendedInWorld, false);
                 }}
-                className="rounded-lg border border-[#FBBF24]/30 px-2 py-1 font-mono text-[11px] text-[#FBBF24] hover:border-[#FBBF24]"
+                className="min-h-[36px] rounded-lg border border-[#FBBF24]/30 px-2.5 py-1 font-mono text-[11px] text-[#FBBF24] hover:border-[#FBBF24]"
               >
                 Next: {recommendedInWorld}
               </button>
@@ -615,7 +638,7 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
                 type="button"
                 onClick={() => setCamera((p) => clampPan(p.x, p.y, p.zoom + 0.22))}
                 aria-label="Zoom in regional map"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#64F4C3]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#64F4C3] sm:h-8 sm:w-8"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -623,15 +646,18 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
                 type="button"
                 onClick={() => setCamera((p) => clampPan(p.x, p.y, p.zoom - 0.22))}
                 aria-label="Zoom out regional map"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#64F4C3]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#64F4C3] sm:h-8 sm:w-8"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}
+                onClick={() => {
+                  setTouchPanLocked(false);
+                  setCamera({ x: 0, y: 0, zoom: 1 });
+                }}
                 aria-label="Reset regional camera"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#22D3EE]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#22D3EE] sm:h-8 sm:w-8"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -646,7 +672,9 @@ export const WorldJourneyMap = forwardRef<WorldJourneyMapHandle, WorldJourneyMap
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
             onWheel={handleWheel}
-            style={{ touchAction: 'none' }}
+            style={{
+              touchAction: touchPanLocked || camera.zoom > 1.02 ? 'none' : 'pan-y',
+            }}
             className={`relative w-full select-none overflow-hidden bg-[#060A14] ${immersiveHeightClass} ${
               isDragging ? 'cursor-grabbing' : 'cursor-grab'
             }`}

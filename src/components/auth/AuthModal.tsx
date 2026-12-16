@@ -199,12 +199,12 @@ export function AuthModal({
 
   return (
     <Modal open={open} onClose={onClose} title="SECOND BELL · Explorer Account">
-      <div className="space-y-5 p-2">
+      <div className="space-y-4 p-1 sm:p-2 max-h-[78dvh] overflow-y-auto">
         <div className="space-y-1.5 text-center">
           <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#64F4C3]">
             Cloud Sync &amp; Progress
           </span>
-          <h2 className="text-2xl font-bold text-[#F8FAFC]">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#F8FAFC]">
             {mode === 'login' && 'Sign In to Your Account'}
             {mode === 'register' && 'Create Your Explorer Account'}
             {mode === 'forgot' && 'Reset Account Password'}
@@ -229,7 +229,7 @@ export function AuthModal({
           type="button"
           disabled={loading}
           onClick={handleGoogleAuth}
-          className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-4 py-3 text-xs font-semibold text-[#F8FAFC] transition-all hover:border-[#64F4C3] hover:bg-[#1E293B] disabled:opacity-60"
+          className="flex min-h-[44px] w-full items-center justify-center gap-3 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-4 py-3 text-xs font-semibold text-[#F8FAFC] transition-all hover:border-[#64F4C3] hover:bg-[#1E293B] disabled:opacity-60"
         >
           <Globe className="h-4 w-4 text-[#64F4C3]" />
           <span>Continue with Google</span>
@@ -251,14 +251,14 @@ export function AuthModal({
                 Explorer Name
               </label>
               <div className="relative">
-                <UserIcon className="absolute top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
+                <UserIcon className="absolute top-3.5 left-3 h-4 w-4 text-[#A8B3CF]" />
                 <input
                   type="text"
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Asha Vance"
-                  className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
                 />
               </div>
             </div>
@@ -269,14 +269,14 @@ export function AuthModal({
               Email Address
             </label>
             <div className="relative">
-              <Mail className="absolute top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
+              <Mail className="absolute top-3.5 left-3 h-4 w-4 text-[#A8B3CF]" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="explorer@example.edu"
-                className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
               />
             </div>
           </div>
@@ -287,35 +287,38 @@ export function AuthModal({
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
+                <Lock className="absolute top-3.5 left-3 h-4 w-4 text-[#A8B3CF]" />
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/25 bg-[#080D1A] py-2.5 pr-3 pl-10 text-xs text-[#F8FAFC] focus:border-[#64F4C3] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           {hasGuestProgress && mode !== 'forgot' && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#22D3EE]/30 bg-[#17223B]/60 p-3 text-xs">
+            <label
+              htmlFor="import-guest"
+              className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[#22D3EE]/30 bg-[#17223B]/60 p-3 text-xs"
+            >
               <input
                 type="checkbox"
                 id="import-guest"
                 checked={importGuestData}
                 onChange={(e) => setImportGuestData(e.target.checked)}
-                className="rounded"
+                className="h-4 w-4 shrink-0 rounded accent-[#22D3EE]"
               />
-              <label htmlFor="import-guest" className="cursor-pointer text-[#F8FAFC]">
+              <span className="text-[#F8FAFC]">
                 Keep existing local explorer progress ({Object.keys(localGuestProfile.scores).length} levels attempted) when connecting account.
-              </label>
-            </div>
+              </span>
+            </label>
           )}
 
-          <Button type="submit" variant="primary" className="w-full py-3" disabled={loading}>
+          <Button type="submit" variant="primary" className="w-full min-h-[44px] py-3" disabled={loading}>
             <span>
               {loading
                 ? 'Connecting...'
@@ -335,14 +338,14 @@ export function AuthModal({
               <button
                 type="button"
                 onClick={() => setMode('forgot')}
-                className="text-[#22D3EE] hover:underline"
+                className="min-h-[40px] py-1.5 text-[#22D3EE] hover:underline"
               >
                 Forgot password?
               </button>
               <button
                 type="button"
                 onClick={() => setMode('register')}
-                className="text-[#64F4C3] hover:underline"
+                className="min-h-[40px] py-1.5 text-[#64F4C3] hover:underline"
               >
                 Create account →
               </button>
@@ -351,7 +354,7 @@ export function AuthModal({
             <button
               type="button"
               onClick={() => setMode('login')}
-              className="text-[#64F4C3] hover:underline"
+              className="min-h-[40px] py-1.5 text-[#64F4C3] hover:underline"
             >
               ← Back to Sign In
             </button>
@@ -365,7 +368,7 @@ export function AuthModal({
               onContinueAsGuest();
               onClose();
             }}
-            className="font-mono text-xs text-[#A8B3CF] hover:text-[#F8FAFC] hover:underline"
+            className="min-h-[44px] w-full py-2 font-mono text-xs text-[#A8B3CF] hover:text-[#F8FAFC] hover:underline"
           >
             Continue as Guest (Saved Locally)
           </button>

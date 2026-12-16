@@ -97,6 +97,7 @@ export function BossBattleArena({
     runtimeInfo.defaultEditorLanguage
   );
   const [editorTheme, setEditorTheme] = useState<EditorThemeId>('one-dark');
+  const [mobilePane, setMobilePane] = useState<'brief' | 'editor'>('editor');
   const [isRunning, setIsRunning] = useState(false);
   const [execResult, setExecResult] = useState<ExecutionBatchResult | null>(null);
   const [showHint, setShowHint] = useState(false);
@@ -257,6 +258,7 @@ export function BossBattleArena({
   };
 
   const handleRunBossStrike = async () => {
+    if (isRunning) return;
     if (!code.trim()) {
       showToast(
         'Enter your solution first',
@@ -357,7 +359,7 @@ export function BossBattleArena({
                 setTimedMode((prev) => !prev);
                 setSecondsLeft(defaultDurationSec);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition-colors sm:min-h-[34px] ${
                 timedMode
                   ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]'
                   : 'border-[#A8B3CF]/20 bg-[#060A14]/70 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -372,10 +374,10 @@ export function BossBattleArena({
         </div>
 
         {/* Combatants Stage */}
-        <div className="mt-6 grid items-center gap-6 md:grid-cols-[1fr_auto_1fr]">
+        <div className="mt-5 grid items-center gap-4 sm:mt-6 sm:gap-6 md:grid-cols-[1fr_auto_1fr]">
           {/* Challenger Side */}
-          <div className="rounded-2xl border border-[#64F4C3]/22 bg-[#060A14]/78 p-4">
-            <div className="flex items-center gap-3.5">
+          <div className="min-w-0 rounded-2xl border border-[#64F4C3]/22 bg-[#060A14]/78 p-3.5 sm:p-4">
+            <div className="flex items-center gap-3">
               <PlayerAvatar
                 user={user}
                 size="md"
@@ -387,12 +389,12 @@ export function BossBattleArena({
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#64F4C3]">
                   Challenger · {user.playerId}
                 </div>
-                <div className="truncate text-lg font-bold text-[#F8FAFC]">{user.name}</div>
-                <div className="text-xs text-[#A8B3CF]">{user.role}</div>
+                <div className="truncate text-base font-bold text-[#F8FAFC] sm:text-lg">{user.name}</div>
+                <div className="truncate text-xs text-[#A8B3CF]">{user.role}</div>
               </div>
             </div>
 
-            <div className="mt-4 space-y-1.5">
+            <div className="mt-3.5 space-y-1.5">
               <div className="flex items-center justify-between font-mono text-[11px]">
                 <span className="text-[#A8B3CF]">QUEST READINESS</span>
                 <span className="font-bold text-[#64F4C3] tabular-nums">
@@ -409,8 +411,8 @@ export function BossBattleArena({
           </div>
 
           {/* VS Emblem */}
-          <div className="flex flex-col items-center justify-center gap-1 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#FBBF24]/40 bg-[#152038] font-mono text-xs font-bold text-[#FBBF24]">
+          <div className="flex flex-row items-center justify-center gap-2 text-center md:flex-col md:gap-1">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#FBBF24]/40 bg-[#152038] font-mono text-xs font-bold text-[#FBBF24] sm:h-11 sm:w-11">
               VS
             </div>
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#A8B3CF]">
@@ -419,19 +421,19 @@ export function BossBattleArena({
           </div>
 
           {/* Boss Side */}
-          <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#060A14]/78 p-4">
-            <div className="flex items-center gap-4">
+          <div className="min-w-0 rounded-2xl border border-[#8B5CF6]/30 bg-[#060A14]/78 p-3.5 sm:p-4">
+            <div className="flex items-center gap-3 sm:gap-4">
               <BossIllustration
                 levelId={level.id}
                 bossName={level.boss.name}
                 state={bossState}
-                className="h-24 w-24 shrink-0"
+                className="h-20 w-20 shrink-0 sm:h-24 sm:w-24"
               />
               <div className="min-w-0 flex-1">
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#C4B5FD]">
                   Boss Guardian
                 </div>
-                <h1 className="m-0 truncate text-xl font-bold text-[#F8FAFC] sm:text-2xl">
+                <h1 className="m-0 break-words text-lg font-bold text-[#F8FAFC] sm:text-2xl">
                   {level.boss.name}
                 </h1>
                 <p className="mt-1 mb-0 text-xs text-[#A8B3CF]">
@@ -572,10 +574,48 @@ export function BossBattleArena({
         />
       )}
 
+      {/* MOBILE / TABLET PANE SWITCHER */}
+      <div
+        role="tablist"
+        aria-label="Boss battle workspace view"
+        className="flex items-center gap-2 lg:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === 'brief'}
+          onClick={() => setMobilePane('brief')}
+          className={`min-h-[44px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs font-semibold transition-colors ${
+            mobilePane === 'brief'
+              ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
+              : 'border-[#A8B3CF]/20 bg-[#0B1222] text-[#A8B3CF]'
+          }`}
+        >
+          Brief &amp; Cases ({level.boss.tests.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === 'editor'}
+          onClick={() => setMobilePane('editor')}
+          className={`min-h-[44px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs font-semibold transition-colors ${
+            mobilePane === 'editor'
+              ? 'border-[#8B5CF6] bg-[#152038] text-[#C4B5FD]'
+              : 'border-[#A8B3CF]/20 bg-[#0B1222] text-[#A8B3CF]'
+          }`}
+        >
+          Battle Console
+        </button>
+      </div>
+
       {/* BOSS CHALLENGE SPECIFICATION & BATTLE WORKSPACE */}
       <div className="grid gap-6 lg:grid-cols-[0.95fr_1.15fr]">
         {/* Left: Mission Brief, Criteria, Hints & Solution */}
-        <section className="sb-card space-y-5 p-6">
+        <section
+          className={`sb-card min-w-0 space-y-5 p-4 sm:p-6 ${
+            mobilePane === 'brief' ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <div>
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
               Boss Task Specification
@@ -694,7 +734,11 @@ export function BossBattleArena({
         </section>
 
         {/* Right: Battle Editor or Structured Rubric Workspace */}
-        <section className="sb-card flex flex-col justify-between space-y-4 p-6">
+        <section
+          className={`sb-card min-w-0 flex-col justify-between space-y-4 p-4 sm:p-6 ${
+            mobilePane === 'editor' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           {runtimeInfo.runtimeKind === 'non-coding' ? (
             <NonCodingTaskPanel
               level={level}
@@ -797,7 +841,7 @@ export function BossBattleArena({
                     {level.boss.tests.map((test, idx) => (
                       <label
                         key={idx}
-                        className="flex cursor-pointer items-start gap-2.5 text-xs text-[#F8FAFC]"
+                        className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg p-1.5 text-xs text-[#F8FAFC] hover:bg-[#10182B]/60"
                       >
                         <input
                           type="checkbox"
@@ -811,7 +855,7 @@ export function BossBattleArena({
                           }
                           className="mt-0.5 shrink-0"
                         />
-                        <span>
+                        <span className="min-w-0 break-words">
                           {test.input ? `${test.input} → ` : ''}
                           {test.expected}
                         </span>

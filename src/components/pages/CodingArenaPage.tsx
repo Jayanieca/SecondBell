@@ -120,6 +120,7 @@ export function CodingArenaPage({
   const [fontSize, setFontSize] = useState<12 | 14 | 16>(14);
   const [fullscreen, setFullscreen] = useState(false);
   const [bottomTab, setBottomTab] = useState<'tests' | 'console'>('tests');
+  const [mobilePane, setMobilePane] = useState<'problem' | 'editor' | 'output' | 'tests' | 'hints'>('editor');
   const [customStdin, setCustomStdin] = useState('');
   const [isRunning, setIsRunning] = useState(false);
   const [execResult, setExecResult] = useState<ExecutionBatchResult | null>(null);
@@ -207,12 +208,14 @@ export function CodingArenaPage({
   };
 
   const handleRunCode = async () => {
+    if (isRunning) return;
     if (!currentCode.trim()) {
       showToast('Editor is empty', 'Write code before running.', 'warning');
       return;
     }
     setIsRunning(true);
     setBottomTab('console');
+    setMobilePane('output');
     const result = await executeWorkspaceCode({
       level,
       code: currentCode,
@@ -225,6 +228,7 @@ export function CodingArenaPage({
   };
 
   const handleSubmitSolution = async () => {
+    if (isRunning) return;
     if (!currentCode.trim()) {
       showToast('Enter code first', 'Write your solution before submitting.', 'warning');
       return;
@@ -232,6 +236,7 @@ export function CodingArenaPage({
 
     setIsRunning(true);
     setBottomTab('tests');
+    setMobilePane('tests');
     const result = await executeWorkspaceCode({
       level,
       code: currentCode,
@@ -339,17 +344,17 @@ export function CodingArenaPage({
     <div
       className={
         fullscreen
-          ? 'fixed inset-0 z-50 overflow-y-auto bg-[#080D1A] p-4 sm:p-6'
+          ? 'fixed inset-0 z-50 h-[100dvh] overflow-y-auto bg-[#080D1A] p-4 sm:p-6'
           : 'space-y-6 pb-10'
       }
     >
       {/* Top Arena Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
-        <div>
+        <div className="min-w-0">
           <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
             {taskMeta.label} · {level.id} · {level.world}
           </span>
-          <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
+          <h1 className="mt-1 break-words text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
             {level.title}
           </h1>
           <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
@@ -366,7 +371,7 @@ export function CodingArenaPage({
             id="arena-level-select"
             value={level.id}
             onChange={(e) => navigate(`/arena/${e.target.value}`)}
-            className="w-full min-w-0 max-w-full rounded-[12px] border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-2 font-mono text-xs text-[#F8FAFC] sm:w-auto"
+            className="min-h-[44px] w-full min-w-0 max-w-full rounded-[12px] border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-2 font-mono text-xs text-[#F8FAFC] sm:min-h-[38px] sm:w-auto"
           >
             {levels.map((l) => (
               <option key={l.id} value={l.id}>
@@ -438,7 +443,7 @@ export function CodingArenaPage({
           </div>
         </div>
 
-        <div className="mt-3.5 flex flex-wrap gap-2">
+        <div className="mt-3.5 flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap">
           {level.practice.map((ex, idx) => {
             const done = completedIndices.includes(idx);
             const active = activeExerciseIdx === idx;
@@ -447,7 +452,7 @@ export function CodingArenaPage({
                 key={ex.name + idx}
                 type="button"
                 onClick={() => handleSelectExercise(idx)}
-                className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] ${
                   active
                     ? 'border-[#22D3EE] bg-[#152038] text-[#F8FAFC]'
                     : 'border-[#A8B3CF]/18 bg-[#060A14]/65 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -476,10 +481,57 @@ export function CodingArenaPage({
         />
       )}
 
+      {/* MOBILE & TABLET WORKSPACE PANE SWITCHER */}
+      <div
+        role="tablist"
+        aria-label="Coding arena workspace panes"
+        className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
+      >
+        {(
+          [
+            { id: 'problem', label: 'Problem' },
+            { id: 'editor', label: 'Editor' },
+            ...(runtimeInfo.runtimeKind !== 'non-coding'
+              ? [
+                  { id: 'output', label: 'Output' },
+                  { id: 'tests', label: `Tests (${activeExercise.tests.length})` },
+                ]
+              : []),
+            { id: 'hints', label: 'Hints' },
+          ] as Array<{ id: 'problem' | 'editor' | 'output' | 'tests' | 'hints'; label: string }>
+        ).map((tab) => {
+          const isSelected = mobilePane === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => {
+                setMobilePane(tab.id);
+                if (tab.id === 'output') setBottomTab('console');
+                if (tab.id === 'tests') setBottomTab('tests');
+              }}
+              className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-xl border px-3.5 py-2 font-mono text-xs font-semibold transition-colors ${
+                isSelected
+                  ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
+                  : 'border-[#A8B3CF]/20 bg-[#0B1222] text-[#A8B3CF] hover:text-[#F8FAFC]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* DESKTOP 3-PANEL IDE WORKSPACE: LEFT (Problem) | RIGHT (Editor) */}
       <div className="mt-5 grid gap-5 lg:grid-cols-[0.95fr_1.25fr]">
-        {/* LEFT PANEL: Problem Specification */}
-        <section className="sb-card flex flex-col justify-between space-y-5 p-5 sm:p-6">
+        {/* LEFT PANEL: Problem Specification & Hints */}
+        <section
+          className={`sb-card min-w-0 flex-col justify-between space-y-5 p-4 sm:p-6 ${
+            mobilePane === 'problem' || mobilePane === 'hints' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
@@ -618,7 +670,11 @@ export function CodingArenaPage({
         </section>
 
         {/* RIGHT PANEL: CodeMirror Editor or Non-Coding Structured Panel */}
-        <section className="sb-card flex flex-col justify-between space-y-4 p-5 sm:p-6">
+        <section
+          className={`sb-card min-w-0 flex-col justify-between space-y-4 p-4 sm:p-6 ${
+            mobilePane === 'editor' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           {runtimeInfo.runtimeKind === 'non-coding' ? (
             <NonCodingTaskPanel
               level={level}
@@ -658,7 +714,7 @@ export function CodingArenaPage({
                       onChange={(e) =>
                         setSelectedLang(e.target.value as EditorLanguageId)
                       }
-                      className="rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1 font-mono text-[11px] text-[#F8FAFC]"
+                      className="min-h-[40px] rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1 font-mono text-[11px] text-[#F8FAFC] sm:min-h-[32px]"
                     >
                       {runtimeInfo.supportedLanguages.map((langId) => (
                         <option key={langId} value={langId}>
@@ -671,7 +727,7 @@ export function CodingArenaPage({
                       aria-label="Editor theme"
                       value={editorTheme}
                       onChange={(e) => setEditorTheme(e.target.value as EditorThemeId)}
-                      className="rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1 font-mono text-[11px] text-[#F8FAFC]"
+                      className="min-h-[40px] rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1 font-mono text-[11px] text-[#F8FAFC] sm:min-h-[32px]"
                     >
                       <option value="one-dark">One Dark</option>
                       <option value="midnight">Midnight Slate</option>
@@ -683,7 +739,7 @@ export function CodingArenaPage({
                       onChange={(e) =>
                         setFontSize(Number(e.target.value) as 12 | 14 | 16)
                       }
-                      className="rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] px-2 py-1 font-mono text-[11px] text-[#F8FAFC]"
+                      className="min-h-[40px] rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] px-2 py-1 font-mono text-[11px] text-[#F8FAFC] sm:min-h-[32px]"
                     >
                       <option value={12}>12px</option>
                       <option value={14}>14px</option>
@@ -799,13 +855,20 @@ export function CodingArenaPage({
 
       {/* BOTTOM PANEL: Console, Test Cases, Expected vs Actual Output & Status */}
       {runtimeInfo.runtimeKind !== 'non-coding' && (
-        <section className="sb-card mt-5 p-5 sm:p-6">
+        <section
+          className={`sb-card mt-5 min-w-0 p-4 sm:p-6 ${
+            mobilePane === 'output' || mobilePane === 'tests' ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#A8B3CF]/15 pb-3">
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setBottomTab('tests')}
-                className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                onClick={() => {
+                  setBottomTab('tests');
+                  setMobilePane('tests');
+                }}
+                className={`min-h-[40px] rounded-lg px-3 py-1.5 font-mono text-xs font-semibold transition-colors sm:min-h-[32px] ${
                   bottomTab === 'tests'
                     ? 'bg-[#17223B] text-[#64F4C3]'
                     : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -815,8 +878,11 @@ export function CodingArenaPage({
               </button>
               <button
                 type="button"
-                onClick={() => setBottomTab('console')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                onClick={() => {
+                  setBottomTab('console');
+                  setMobilePane('output');
+                }}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-semibold transition-colors sm:min-h-[32px] ${
                   bottomTab === 'console'
                     ? 'bg-[#17223B] text-[#22D3EE]'
                     : 'text-[#A8B3CF] hover:text-[#F8FAFC]'

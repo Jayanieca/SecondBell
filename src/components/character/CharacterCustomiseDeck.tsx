@@ -73,6 +73,16 @@ interface CharacterCustomiseDeckProps {
   compact?: boolean;
 }
 
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.58;
+}
+
 function TileGrid({
   label,
   options,
@@ -86,9 +96,9 @@ function TileGrid({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-[#F8FAFC]">{label}</span>
-        <span className="font-mono text-[11px] text-[#64F4C3]">{options[selectedIndex]}</span>
+        <span className="truncate font-mono text-[11px] text-[#64F4C3]">{options[selectedIndex]}</span>
       </div>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {options.map((opt, idx) => {
@@ -97,8 +107,9 @@ function TileGrid({
             <button
               key={opt}
               type="button"
+              aria-pressed={active}
               onClick={() => onSelect(idx)}
-              className={`min-h-[38px] rounded-xl border px-2.5 py-2 text-left text-xs font-medium transition-all ${
+              className={`min-h-[44px] rounded-xl border px-2.5 py-2 text-left text-xs font-medium transition-all sm:min-h-[38px] ${
                 active
                   ? 'border-[#64F4C3] bg-[#132445] text-[#F8FAFC] shadow-[0_0_14px_-4px_rgba(100,244,195,0.45)]'
                   : 'border-[#A8B3CF]/16 bg-[#0A1124]/80 text-[#A8B3CF] hover:border-[#22D3EE]/50 hover:text-[#F8FAFC]'
@@ -128,29 +139,39 @@ function SwatchRow({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-[#F8FAFC]">{label}</span>
-        <span className="font-mono text-[11px] text-[#22D3EE]">{names[selectedIndex]}</span>
+        <span className="truncate font-mono text-[11px] text-[#22D3EE]">{names[selectedIndex]}</span>
       </div>
       <div className="flex flex-wrap gap-2">
         {names.map((name, idx) => {
           const active = selectedIndex === idx;
           const color = hexes[idx] ?? '#64F4C3';
+          const lightSwatch = isLightHex(color);
           return (
             <button
               key={name}
               type="button"
               aria-label={`${label}: ${name}`}
+              aria-pressed={active}
               title={name}
               onClick={() => onSelect(idx)}
-              className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform ${
+              className={`relative flex h-11 w-11 items-center justify-center rounded-full border-2 transition-transform sm:h-9 sm:w-9 ${
                 active
-                  ? 'scale-110 border-[#F8FAFC] ring-2 ring-[#64F4C3]/70'
-                  : 'border-[#A8B3CF]/35 hover:scale-105 hover:border-[#F8FAFC]/80'
+                  ? 'scale-105 border-[#F8FAFC] ring-2 ring-[#64F4C3]/80'
+                  : 'border-[#A8B3CF]/40 hover:scale-105 hover:border-[#F8FAFC]/80'
               }`}
               style={{ backgroundColor: color }}
             >
-              {active && <Check className="h-4 w-4 text-[#050A14] drop-shadow-[0_0_4px_rgba(255,255,255,0.9)]" />}
+              {active && (
+                <Check
+                  className={`h-4 w-4 ${
+                    lightSwatch
+                      ? 'text-[#050A14]'
+                      : 'text-[#FFFFFF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]'
+                  }`}
+                />
+              )}
             </button>
           );
         })}
@@ -202,7 +223,7 @@ export function CharacterCustomiseDeck({
               role="tab"
               aria-selected={active}
               onClick={() => onSelectCategory(cat.id, cat.focus)}
-              className={`shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 active
                   ? 'border-[#64F4C3] bg-[#132645] text-[#64F4C3]'
                   : 'border-[#A8B3CF]/15 bg-[#091022]/85 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -216,8 +237,8 @@ export function CharacterCustomiseDeck({
 
       {/* Category Body */}
       <div
-        className={`mt-4 flex-1 space-y-5 overflow-y-auto pr-1 ${
-          compact ? 'max-h-[34vh]' : 'max-h-[430px]'
+        className={`mt-3.5 flex-1 space-y-5 overflow-y-auto pr-1 ${
+          compact ? 'max-h-[40dvh]' : 'max-h-[430px]'
         }`}
       >
         {activeCategory === 'base' && (

@@ -243,7 +243,7 @@ export function SkillAssessmentPage({
       {/* 1. ASSESSMENT ENTRY PAGE */}
       {viewMode === 'entry' && (
         <div className="mx-auto max-w-5xl space-y-8">
-          <section className="sb-card border-[#22D3EE]/25 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-7 sm:p-10">
+          <section className="sb-card border-[#22D3EE]/25 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-5 sm:p-10">
             <div className="max-w-2xl space-y-4">
               <div className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
                 Skill Assessment & Gap Detection
@@ -257,7 +257,7 @@ export function SkillAssessmentPage({
               </p>
 
               <div className="flex flex-wrap gap-3 pt-2">
-                <Button variant="primary" size="lg" onClick={() => setViewMode('setup')}>
+                <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={() => setViewMode('setup')}>
                   <Target className="h-4 w-4" />
                   <span>Take Skill Assessment</span>
                   <ArrowRight className="h-4 w-4" />
@@ -265,6 +265,7 @@ export function SkillAssessmentPage({
                 <Button
                   variant="secondary"
                   size="lg"
+                  className="w-full sm:w-auto"
                   onClick={() => navigate('/worlds')}
                 >
                   <Compass className="h-4 w-4 text-[#64F4C3]" />
@@ -545,7 +546,7 @@ export function SkillAssessmentPage({
                   id="bg-dept"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC] sm:min-h-[38px]"
                 >
                   {DEPARTMENTS.map((d) => (
                     <option key={d} value={d}>
@@ -566,7 +567,7 @@ export function SkillAssessmentPage({
                   id="bg-year"
                   value={yearOfStudy}
                   onChange={(e) => setYearOfStudy(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC] sm:min-h-[38px]"
                 >
                   {YEARS_OF_STUDY.map((y) => (
                     <option key={y} value={y}>
@@ -592,7 +593,7 @@ export function SkillAssessmentPage({
                       previousExperience: e.target.value as StudentBackground['previousExperience'],
                     }))
                   }
-                  className="mt-1.5 w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC] sm:min-h-[38px]"
                 >
                   <option value="">Prefer not to specify</option>
                   <option value="none">No programming experience yet</option>
@@ -618,7 +619,7 @@ export function SkillAssessmentPage({
                       projectExperience: e.target.value as StudentBackground['projectExperience'],
                     }))
                   }
-                  className="mt-1.5 w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC] sm:min-h-[38px]"
                 >
                   <option value="">Prefer not to specify</option>
                   <option value="none">None yet</option>
@@ -644,7 +645,7 @@ export function SkillAssessmentPage({
                       weeklyHours: e.target.value as StudentBackground['weeklyHours'],
                     }))
                   }
-                  className="mt-1.5 w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC] sm:min-h-[38px]"
                 >
                   <option value="">Prefer not to specify</option>
                   <option value="2-4">2–4 hours / week</option>
@@ -670,7 +671,7 @@ export function SkillAssessmentPage({
                       internshipTimeline: e.target.value as StudentBackground['internshipTimeline'],
                     }))
                   }
-                  className="mt-1.5 w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-2 text-xs text-[#F8FAFC] sm:min-h-[38px]"
                 >
                   <option value="">Prefer not to specify</option>
                   <option value="exploring">Exploring early</option>
@@ -692,8 +693,9 @@ export function SkillAssessmentPage({
                     <button
                       key={lang}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleLanguage(lang)}
-                      className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
+                      className={`min-h-[40px] rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors sm:min-h-[34px] ${
                         active
                           ? 'border-[#64F4C3] bg-[#64F4C3]/15 text-[#64F4C3]'
                           : 'border-[#A8B3CF]/20 bg-[#080D1A] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -765,7 +767,7 @@ export function SkillAssessmentPage({
                   setSelectedRole(next);
                   onUpdateProfile((prev) => ({ ...prev, role: next }));
                 }}
-                className="rounded-xl border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-1.5 text-xs text-[#F8FAFC]"
+                className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-1.5 text-xs text-[#F8FAFC] sm:min-h-[36px] sm:w-auto"
               >
                 {roles.map((r) => (
                   <option key={r} value={r}>

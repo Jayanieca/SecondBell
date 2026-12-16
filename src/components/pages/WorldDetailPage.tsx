@@ -152,10 +152,10 @@ export function WorldDetailPage({
         onComplete={() => setTransitionIndex(null)}
       />
 
-      <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-4 pb-20 sm:px-6 lg:pb-10">
+      <div className="mx-auto max-w-[1440px] space-y-5 px-3 py-4 pb-24 sm:px-6 lg:pb-10">
         {/* Compact Minimal Regional HUD Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#A8B3CF]/18 bg-[#080D1A]/90 px-4 py-3 backdrop-blur-md">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#A8B3CF]/18 bg-[#080D1A]/90 px-3.5 py-3 backdrop-blur-md sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
             <Button
               variant="ghost"
               size="sm"
@@ -166,10 +166,10 @@ export function WorldDetailPage({
               <span>World Atlas</span>
             </Button>
 
-            <div className="h-5 w-px bg-[#A8B3CF]/20 hidden sm:block" aria-hidden="true" />
+            <div className="hidden h-5 w-px bg-[#A8B3CF]/20 sm:block" aria-hidden="true" />
 
-            <div>
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] sm:gap-2">
                 <span style={{ color: theme.palette.primary }} className="font-semibold uppercase">
                   World 0{parsedIndex + 1} · {theme.subtitle}
                 </span>
@@ -194,7 +194,7 @@ export function WorldDetailPage({
               <button
                 type="button"
                 onClick={() => setViewMode('map')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap sm:min-h-[32px] ${
                   viewMode === 'map'
                     ? 'bg-[#64F4C3] text-[#060A14]'
                     : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -206,7 +206,7 @@ export function WorldDetailPage({
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap sm:min-h-[32px] ${
                   viewMode === 'list'
                     ? 'bg-[#64F4C3] text-[#060A14]'
                     : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -241,7 +241,7 @@ export function WorldDetailPage({
               type="button"
               onClick={handleToggleFullscreen}
               aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen regional view'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#22D3EE]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#A8B3CF]/20 text-[#F8FAFC] hover:border-[#22D3EE] sm:h-9 sm:w-9"
             >
               {isFullscreen ? (
                 <Minimize2 className="h-4 w-4" />
@@ -266,7 +266,7 @@ export function WorldDetailPage({
                 key={reqId}
                 type="button"
                 onClick={() => openQuestPreservingStage(reqId)}
-                className="rounded-lg border border-[#FBBF24]/35 bg-[#080D1A] px-2.5 py-1 font-mono font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
+                className="min-h-[36px] rounded-lg border border-[#FBBF24]/35 bg-[#080D1A] px-2.5 py-1 font-mono font-semibold text-[#FBBF24] hover:border-[#FBBF24]"
               >
                 {reqId}: {levelsById[reqId]?.title}
               </button>
@@ -298,7 +298,7 @@ export function WorldDetailPage({
                 onUpdateMapState?.({ currentWorldIndex: parsedIndex, lastValidLocation: lvlId });
                 navigate(`/boss/${lvlId}`);
               }}
-              immersiveHeightClass="h-[500px] sm:h-[580px] lg:h-[630px]"
+              immersiveHeightClass="h-[340px] sm:h-[520px] lg:h-[630px]"
             />
 
             {/* Contextual Minimisable NOVA Map Guide */}

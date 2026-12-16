@@ -63,7 +63,7 @@ export function SkillRadarChart({ evaluations }: SkillRadarChartProps) {
           <button
             type="button"
             onClick={() => setViewMode('chart')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-[32px] ${
               viewMode === 'chart'
                 ? 'bg-[#17223B] text-[#64F4C3]'
                 : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -75,7 +75,7 @@ export function SkillRadarChart({ evaluations }: SkillRadarChartProps) {
           <button
             type="button"
             onClick={() => setViewMode('table')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-[32px] ${
               viewMode === 'table'
                 ? 'bg-[#17223B] text-[#64F4C3]'
                 : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -90,8 +90,8 @@ export function SkillRadarChart({ evaluations }: SkillRadarChartProps) {
       {viewMode === 'chart' ? (
         <div className="grid items-center gap-4 md:grid-cols-[1fr_220px]">
           <svg
-            viewBox={`-44 0 ${size + 88} ${size}`}
-            className="mx-auto w-full max-w-[380px]"
+            viewBox={`-68 -10 ${size + 136} ${size + 20}`}
+            className="mx-auto w-full max-w-[400px]"
             role="img"
             aria-label="Interactive skill profile radar chart"
           >

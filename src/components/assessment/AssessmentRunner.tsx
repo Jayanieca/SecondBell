@@ -166,6 +166,7 @@ export function AssessmentRunner({
   };
 
   const handleRunPractical = async () => {
+    if (runningPractical) return;
     if (!activePractical || !activePracticalLevel) return;
     const code = practicalCodes[activePractical.practicalId] ?? '';
     const challenge =
@@ -207,7 +208,7 @@ export function AssessmentRunner({
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-10">
       {/* Distraction-Free Header */}
-      <div className="sb-card p-5">
+      <div className="sb-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-xs font-medium text-[#22D3EE]">
@@ -225,7 +226,7 @@ export function AssessmentRunner({
             <button
               type="button"
               onClick={() => setShowTimer((t) => !t)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-1.5 font-mono text-xs text-[#A8B3CF] hover:text-[#F8FAFC]"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-3 py-1.5 font-mono text-xs text-[#A8B3CF] hover:text-[#F8FAFC] sm:min-h-[34px]"
             >
               <Clock className="h-3.5 w-3.5 text-[#22D3EE]" />
               <span className="tabular-nums">
@@ -267,7 +268,7 @@ export function AssessmentRunner({
                 type="button"
                 onClick={() => setStepIndex(i)}
                 aria-label={`Question ${i + 1}: ${q.skillCategory}`}
-                className={`relative rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold tabular-nums transition-colors ${
+                className={`relative min-h-[40px] min-w-[38px] rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold tabular-nums transition-colors sm:min-h-[32px] sm:min-w-[32px] ${
                   active
                     ? 'border-[#22D3EE] bg-[#17223B] text-[#F8FAFC]'
                     : answered
@@ -299,7 +300,7 @@ export function AssessmentRunner({
                 key={p.practicalId}
                 type="button"
                 onClick={() => setStepIndex(globalIdx)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition-colors sm:min-h-[32px] ${
                   active
                     ? 'border-[#8B5CF6] bg-[#17223B] text-[#F8FAFC]'
                     : attempted
@@ -317,7 +318,7 @@ export function AssessmentRunner({
 
       {/* Main Question OR Practical Challenge Card */}
       {isQuestionStep && activeQuestion ? (
-        <section className="sb-card space-y-5 p-6 sm:p-8">
+        <section className="sb-card min-w-0 space-y-5 p-4 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A8B3CF]">
             <div>
               <span className="font-semibold text-[#64F4C3]">
@@ -336,7 +337,7 @@ export function AssessmentRunner({
             <button
               type="button"
               onClick={handleToggleFlag}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
                 isFlagged
                   ? 'border-[#F472B6]/50 bg-[#F472B6]/15 text-[#F472B6]'
                   : 'border-[#A8B3CF]/20 bg-[#080D1A] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -347,7 +348,7 @@ export function AssessmentRunner({
             </button>
           </div>
 
-          <h2 className="text-xl font-bold leading-snug text-[#F8FAFC]">
+          <h2 className="break-words text-lg font-bold leading-snug text-[#F8FAFC] sm:text-xl">
             {activeQuestion.question}
           </h2>
 
@@ -366,7 +367,7 @@ export function AssessmentRunner({
               return (
                 <label
                   key={idx}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition-colors ${
+                  className={`flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm transition-colors sm:p-4 ${
                     selected
                       ? 'border-[#22D3EE] bg-[#17223B] text-[#F8FAFC]'
                       : 'border-[#A8B3CF]/15 bg-[#080D1A]/60 text-[#F8FAFC]/90 hover:border-[#22D3EE]/40'
@@ -379,14 +380,14 @@ export function AssessmentRunner({
                     onChange={() => handleSelectOption(activeQuestion.questionId, idx)}
                     className="mt-1 shrink-0"
                   />
-                  <span>{opt}</span>
+                  <span className="min-w-0 break-words">{opt}</span>
                 </label>
               );
             })}
           </div>
         </section>
       ) : activePractical && activePracticalLevel && activeRuntime ? (
-        <section className="sb-card space-y-5 p-6 sm:p-8">
+        <section className="sb-card min-w-0 space-y-5 p-4 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A8B3CF]">
             <div>
               <span className="font-semibold text-[#C4B5FD]">

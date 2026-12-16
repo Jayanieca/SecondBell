@@ -188,14 +188,14 @@ export function CharacterChamberStage({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       className={`relative flex w-full flex-col items-center justify-between select-none ${
-        compactMobile ? 'min-h-[300px] py-2' : 'min-h-[58vh] lg:min-h-[64vh] py-4'
+        compactMobile ? 'min-h-[225px] py-1.5 sm:min-h-[300px] sm:py-2' : 'min-h-[42dvh] py-2 lg:min-h-[64vh] lg:py-4'
       }`}
     >
       {/* Live Player Nameplate & Archetype Label floating above Character */}
       <div className="relative z-20 flex flex-col items-center text-center">
         {previewingLockedName && (
-          <div className="mb-2 flex items-center gap-2 rounded-lg border border-[#FBBF24]/50 bg-[#1B160B]/85 px-3 py-1 text-xs text-[#FDE68A]">
-            <Eye className="h-3.5 w-3.5 text-[#FBBF24]" />
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-2 rounded-lg border border-[#FBBF24]/50 bg-[#1B160B]/85 px-3 py-1 text-xs text-[#FDE68A]">
+            <Eye className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />
             <span>Previewing locked item: {previewingLockedName}</span>
             {onClearLockedPreview && (
               <button
@@ -216,7 +216,7 @@ export function CharacterChamberStage({
           {archetypeName}
         </span>
 
-        <h2 className="mt-0.5 font-[family-name:var(--font-display)] text-xl font-bold tracking-tight text-[#F8FAFC] sm:text-2xl">
+        <h2 className="mt-0.5 font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl">
           {playerName.trim() || 'Explorer'}
         </h2>
       </div>
@@ -224,13 +224,15 @@ export function CharacterChamberStage({
       {/* Central Character Viewport (55-70% height hero presence) */}
       <div
         className={`relative z-10 flex w-full flex-1 items-center justify-center overflow-hidden ${
-          compactMobile ? 'max-h-[270px]' : 'max-h-[52vh] min-h-[320px]'
+          compactMobile
+            ? 'max-h-[205px] min-h-[175px] sm:max-h-[270px]'
+            : 'max-h-[36dvh] min-h-[235px] sm:max-h-[52vh] sm:min-h-[320px]'
         }`}
       >
         {/* Subtle Rim Glow Behind Character */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[54px] transition-colors duration-500"
+          className="pointer-events-none absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[54px] transition-colors duration-500 sm:h-64 sm:w-64"
           style={{
             opacity: dimmedForReveal ? 0.55 : 0.28,
             background: `radial-gradient(circle, ${accentColor} 0%, transparent 72%)`,
@@ -243,7 +245,9 @@ export function CharacterChamberStage({
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           className={`relative z-10 flex items-center justify-center ${
-            compactMobile ? 'h-[250px] w-[170px]' : 'h-[370px] w-[250px] sm:h-[430px] sm:w-[290px]'
+            compactMobile
+              ? 'h-[190px] w-[136px] sm:h-[250px] sm:w-[170px]'
+              : 'h-[240px] w-[166px] sm:h-[380px] sm:w-[260px] lg:h-[430px] lg:w-[290px]'
           }`}
         >
           <CharacterPortrait
@@ -261,9 +265,11 @@ export function CharacterChamberStage({
       </div>
 
       {/* Illuminated Circular Holographic Platform */}
-      <div className="relative z-10 -mt-5 flex flex-col items-center">
+      <div className="relative z-10 -mt-4 flex flex-col items-center sm:-mt-5">
         <div
-          className="relative h-7 w-64 rounded-[50%] border transition-all duration-500 sm:w-80"
+          className={`relative h-6 rounded-[50%] border transition-all duration-500 sm:h-7 ${
+            compactMobile ? 'w-48 sm:w-64' : 'w-52 sm:w-80'
+          }`}
           style={{
             borderColor: `${accentColor}88`,
             background: `radial-gradient(ellipse at center, ${accentColor}38 0%, rgba(11,18,34,0.88) 72%)`,
@@ -276,21 +282,21 @@ export function CharacterChamberStage({
           />
         </div>
         <div
-          className="mt-1 h-2.5 w-44 rounded-full blur-md transition-colors duration-500"
+          className="mt-1 h-2.5 w-40 rounded-full blur-md transition-colors duration-500 sm:w-44"
           style={{ backgroundColor: `${accentColor}33` }}
         />
       </div>
 
       {/* Subtle Camera, Pose & Animation Controls */}
       {!dimmedForReveal && (
-        <div className="relative z-20 mt-3 flex flex-wrap items-center justify-center gap-1.5 px-2">
+        <div className="relative z-20 mt-2.5 flex flex-wrap items-center justify-center gap-1.5 px-2 sm:mt-3">
           <div className="flex items-center gap-1 rounded-xl border border-[#A8B3CF]/18 bg-[#080E1E]/75 p-1 backdrop-blur-md">
             <button
               type="button"
               onClick={onZoomOut}
               aria-label="Zoom out character"
               title="Zoom out"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#A8B3CF] transition-colors hover:bg-[#17223B] hover:text-[#F8FAFC]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A8B3CF] transition-colors hover:bg-[#17223B] hover:text-[#F8FAFC] sm:h-8 sm:w-8"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
@@ -299,7 +305,7 @@ export function CharacterChamberStage({
               onClick={onZoomIn}
               aria-label="Zoom in character"
               title="Zoom in"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#A8B3CF] transition-colors hover:bg-[#17223B] hover:text-[#F8FAFC]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A8B3CF] transition-colors hover:bg-[#17223B] hover:text-[#F8FAFC] sm:h-8 sm:w-8"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
@@ -308,7 +314,7 @@ export function CharacterChamberStage({
               onClick={onResetCamera}
               aria-label="Reset camera framing"
               title="Reset camera"
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium whitespace-nowrap text-[#A8B3CF] transition-colors hover:bg-[#17223B] hover:text-[#F8FAFC]"
+              className="inline-flex h-10 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium whitespace-nowrap text-[#A8B3CF] transition-colors hover:bg-[#17223B] hover:text-[#F8FAFC] sm:h-8 sm:px-2"
             >
               {cameraFocus !== 'full' || zoom !== 1 ? (
                 <Maximize2 className="h-3 w-3 text-[#64F4C3]" />
@@ -323,7 +329,7 @@ export function CharacterChamberStage({
               onClick={onTogglePose}
               aria-label="Switch character pose"
               title="Switch illustrated pose"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium whitespace-nowrap text-[#F8FAFC] transition-colors hover:bg-[#17223B]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium whitespace-nowrap text-[#F8FAFC] transition-colors hover:bg-[#17223B] sm:h-8"
             >
               <Repeat className="h-3 w-3 text-[#22D3EE]" />
               <span>{pose === 'front' ? 'Front Pose' : '3/4 Stance'}</span>

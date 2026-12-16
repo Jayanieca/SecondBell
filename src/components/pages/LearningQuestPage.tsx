@@ -201,7 +201,7 @@ export function LearningQuestPage({
             id="mobile-world-level-select"
             value={level.id}
             onChange={(e) => navigate(`/quest/${e.target.value}`)}
-            className="w-full min-w-0 max-w-full rounded-xl border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-1.5 font-mono text-xs text-[#F8FAFC]"
+            className="min-h-[44px] w-full min-w-0 max-w-full rounded-xl border border-[#A8B3CF]/25 bg-[#10182B] px-3 py-2 font-mono text-xs text-[#F8FAFC]"
           >
             {world.levelIds.map((id) => (
               <option key={id} value={id}>
@@ -323,8 +323,8 @@ export function LearningQuestPage({
         {/* CENTRAL WORKSPACE: Header + 6 Persistent Tabs */}
         <div className="min-w-0 space-y-5">
           {/* Level Banner & Quest Stage Pipeline */}
-          <header className="sb-card p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <header className="sb-card p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
                 <span className="font-bold text-[#64F4C3]">{level.id}</span>
                 <span className="text-[#A8B3CF]" aria-hidden="true">·</span>
@@ -350,7 +350,7 @@ export function LearningQuestPage({
 
             <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <h1 className="m-0 text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
+                <h1 className="m-0 break-words text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
                   {level.title}
                 </h1>
                 <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">{level.objective}</p>
@@ -382,7 +382,7 @@ export function LearningQuestPage({
             )}
 
             {/* Stage flow indicator */}
-            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#A8B3CF]/12 pt-4 text-xs sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[#A8B3CF]/12 pt-4 text-xs min-[360px]:grid-cols-2 sm:grid-cols-4">
               {[
                 { id: 'learn' as const, label: '1. Study Notes', done: (user.readingProgress[level.id] ?? 0) >= 80 || visited },
                 { id: 'quiz' as const, label: '2. Knowledge Quest', done: quizOk },
@@ -395,7 +395,7 @@ export function LearningQuestPage({
                     key={st.id}
                     type="button"
                     onClick={() => setActiveTab(st.id)}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
+                    className={`flex min-h-[42px] items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors sm:min-h-[36px] ${
                       isCurrentStage
                         ? 'border-[#22D3EE] bg-[#152038] text-[#F8FAFC]'
                         : st.done
@@ -427,7 +427,7 @@ export function LearningQuestPage({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[38px] ${
                     active
                       ? 'border-[#64F4C3] bg-[#152038] text-[#64F4C3]'
                       : 'border-[#A8B3CF]/15 bg-[#0B1222] text-[#A8B3CF] hover:text-[#F8FAFC]'

@@ -19,9 +19,9 @@ export function WorldDiscoveryAtlas({ reducedMotion = false }: WorldDiscoveryAtl
     <section
       id="world-discovery"
       aria-labelledby="world-discovery-heading"
-      className="sb-below-fold relative z-10 border-t border-[#A8B3CF]/10 bg-[#050915]/92 py-20 sm:py-24"
+      className="sb-below-fold relative z-10 border-t border-[#A8B3CF]/10 bg-[#050915]/92 py-16 sm:py-24"
     >
-      <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-xl">
             <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-[#22D3EE]">
@@ -98,6 +98,9 @@ export function WorldDiscoveryAtlas({ reducedMotion = false }: WorldDiscoveryAtl
                   <g
                     key={world.name}
                     transform={`translate(${x}, ${y})`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Select ${world.name}`}
                     onMouseEnter={() => {
                       playHover();
                       setSelectedIdx(idx);
@@ -106,7 +109,14 @@ export function WorldDiscoveryAtlas({ reducedMotion = false }: WorldDiscoveryAtl
                       playPortal();
                       setSelectedIdx(idx);
                     }}
-                    className="cursor-pointer"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        playPortal();
+                        setSelectedIdx(idx);
+                      }
+                    }}
+                    className="cursor-pointer outline-none"
                   >
                     {/* Outer halo */}
                     <circle
@@ -192,7 +202,7 @@ export function WorldDiscoveryAtlas({ reducedMotion = false }: WorldDiscoveryAtl
               </button>
 
               {/* Simple World Switcher Selector Dots */}
-              <div className="flex flex-wrap items-center gap-2 pt-1" role="tablist" aria-label="Select a learning world">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2" role="tablist" aria-label="Select a learning world">
                 {WORLD_THEMES.map((w, idx) => (
                   <button
                     key={w.name}
@@ -203,9 +213,9 @@ export function WorldDiscoveryAtlas({ reducedMotion = false }: WorldDiscoveryAtl
                       playClick();
                       setSelectedIdx(idx);
                     }}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                    className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                       idx === selectedIdx
-                        ? 'bg-[#17223B] text-[#F8FAFC]'
+                        ? 'bg-[#17223B] text-[#64F4C3] ring-1 ring-[#64F4C3]/40'
                         : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
                     }`}
                   >

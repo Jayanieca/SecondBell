@@ -75,7 +75,7 @@ export function RoadmapInputsPanel({
   const customOverrideCount = Object.keys(cfg.levelHourOverrides ?? {}).length;
 
   return (
-    <section className="rounded-[18px] border border-[#A8B3CF]/20 bg-[#10182B] p-5 space-y-5">
+    <section className="rounded-[18px] border border-[#A8B3CF]/20 bg-[#10182B] p-4 sm:p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="h-4 w-4 text-[#22D3EE]" />
@@ -132,7 +132,7 @@ export function RoadmapInputsPanel({
                 onClick={() => {
                   if (!active) onChangeRole(roleName);
                 }}
-                className={`whitespace-nowrap shrink-0 rounded-[10px] border px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`min-h-[42px] sm:min-h-[36px] whitespace-nowrap shrink-0 rounded-[10px] border px-3 py-2 text-xs font-semibold transition-colors ${
                   active
                     ? 'border-[#64F4C3] bg-[#64F4C3]/15 text-[#64F4C3]'
                     : 'border-[#A8B3CF]/20 bg-[#17223B]/60 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -160,7 +160,7 @@ export function RoadmapInputsPanel({
                   key={opt.id}
                   type="button"
                   onClick={() => onUpdateConfig({ availabilityPreset: opt.id })}
-                  className={`rounded-[10px] border px-2.5 py-2 text-left text-xs transition-colors ${
+                  className={`min-h-[48px] rounded-[10px] border px-2.5 py-2 text-left text-xs transition-colors ${
                     active
                       ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-[#F8FAFC]'
                       : 'border-[#A8B3CF]/20 bg-[#17223B]/50 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -205,7 +205,7 @@ export function RoadmapInputsPanel({
                   key={opt.id}
                   type="button"
                   onClick={() => onUpdateConfig({ timelinePreset: opt.id })}
-                  className={`whitespace-nowrap shrink-0 rounded-[10px] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`min-h-[40px] sm:min-h-[34px] whitespace-nowrap shrink-0 rounded-[10px] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-[#F8FAFC]'
                       : 'border-[#A8B3CF]/20 bg-[#17223B]/50 text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -261,7 +261,7 @@ export function RoadmapInputsPanel({
                     focusPreference: e.target.value as RoadmapFocusPreference,
                   })
                 }
-                className="mt-1 block w-full rounded-[10px] border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-2 text-xs text-[#F8FAFC]"
+                className="mt-1 block min-h-[44px] sm:min-h-[38px] w-full rounded-[10px] border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-2 text-xs text-[#F8FAFC]"
               >
                 {FOCUS_OPTIONS.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -287,7 +287,7 @@ export function RoadmapInputsPanel({
                       .value as StudentBackground['projectExperience'],
                   })
                 }
-                className="mt-1 block w-full rounded-[10px] border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-2 text-xs text-[#F8FAFC]"
+                className="mt-1 block min-h-[44px] sm:min-h-[38px] w-full rounded-[10px] border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-2 text-xs text-[#F8FAFC]"
               >
                 <option value="">Not specified</option>
                 {PROJECT_EXPERIENCE_OPTIONS.map((p) => (
@@ -299,7 +299,7 @@ export function RoadmapInputsPanel({
             </label>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-[#E2E8F0]">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs text-[#E2E8F0]">
             <input
               type="checkbox"
               checked={cfg.showOptionalAdvanced}

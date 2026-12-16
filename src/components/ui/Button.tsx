@@ -25,9 +25,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-xs rounded-[10px]',
-  md: 'px-4 py-2.5 text-sm rounded-[12px]',
-  lg: 'px-5 py-3 text-sm sm:text-base rounded-[13px]',
+  sm: 'min-h-[38px] sm:min-h-[34px] px-3 py-1.5 text-xs rounded-[10px]',
+  md: 'min-h-[44px] sm:min-h-[40px] px-4 py-2.5 text-sm rounded-[12px]',
+  lg: 'min-h-[48px] px-5 py-3 text-sm sm:text-base rounded-[13px]',
 };
 
 export function Button({
@@ -41,7 +41,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap border font-medium select-none transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060A14] disabled:opacity-50 disabled:pointer-events-none disabled:hover:translate-y-0 disabled:active:scale-100 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex max-w-full shrink-0 items-center justify-center gap-2 border font-medium text-center select-none transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060A14] disabled:opacity-50 disabled:pointer-events-none disabled:hover:translate-y-0 disabled:active:scale-100 sm:whitespace-nowrap ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     >
       {children}

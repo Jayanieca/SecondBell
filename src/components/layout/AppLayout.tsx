@@ -65,6 +65,14 @@ export function AppLayout({
   const isActiveAssessment =
     location.pathname === '/assessment' && Boolean(user.diagnosticDraft);
 
+  const isFocusedLearningRoute =
+    location.pathname.startsWith('/quest/') ||
+    location.pathname.startsWith('/arena') ||
+    location.pathname.startsWith('/boss') ||
+    isActiveAssessment;
+
+  const showMobileBottomNav = !isLanding && !isCharacterStudio && !isFocusedLearningRoute;
+
   const hideDesktopSidebar =
     isLanding ||
     isCharacterStudio ||
@@ -94,7 +102,13 @@ export function AppLayout({
         data-visual-mode={visual.mode.id}
         className="relative flex min-h-screen flex-col text-[#F8FAFC]"
       >
-        <main id="main-content" tabIndex={-1} className="w-full flex-1">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-[#64F4C3] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-[#050A14] focus:shadow-xl"
+        >
+          Skip to main content
+        </a>
+        <main id="main-content" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}
         </main>
       </div>
@@ -107,6 +121,13 @@ export function AppLayout({
       data-low-perf={user.preferences.lowPerformanceMode ? 'true' : undefined}
       className="relative flex min-h-screen flex-col text-[#F8FAFC]"
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-[#64F4C3] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-[#050A14] focus:shadow-xl"
+      >
+        Skip to main content
+      </a>
+
       {!isLanding && (
         <AmbientEnvironment
           mode={visual.mode}
@@ -130,7 +151,7 @@ export function AppLayout({
 
         <AnimatePresence>
           {mobileMenuOpen && (
-            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -143,7 +164,7 @@ export function AppLayout({
                 animate={{ x: 0 }}
                 exit={{ x: '-100%' }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="fixed inset-y-0 left-0 z-10 w-[290px] overflow-y-auto border-r border-[#A8B3CF]/15 bg-[#060A14]/95 p-4 backdrop-blur-xl"
+                className="fixed inset-y-0 left-0 z-10 w-[min(290px,85vw)] overflow-y-auto border-r border-[#A8B3CF]/15 bg-[#060A14]/95 p-4 backdrop-blur-xl"
               >
                 <Sidebar
                   user={user}
@@ -157,16 +178,16 @@ export function AppLayout({
         </AnimatePresence>
 
         {isLanding || isWorldMapRoute ? (
-          <main id="main-content" tabIndex={-1} className="w-full flex-1">
+          <main id="main-content" tabIndex={-1} className="w-full flex-1 focus:outline-none">
             {isWorldMapRoute && (
-              <div className="mx-auto max-w-[1400px] px-4 pt-5 sm:px-6">
+              <div className="mx-auto max-w-[1400px] px-3 pt-4 sm:px-6 sm:pt-5">
                 <Breadcrumbs />
               </div>
             )}
             {children}
           </main>
         ) : (
-          <div className="mx-auto flex w-full max-w-[1400px] flex-1 gap-7 px-4 py-6 sm:px-6 sm:py-8">
+          <div className="mx-auto flex w-full max-w-[1400px] flex-1 gap-7 px-3 py-5 sm:px-6 sm:py-8">
             {!hideDesktopSidebar && (
               <div
                 className={`hidden shrink-0 transition-all duration-200 lg:block ${
@@ -185,7 +206,13 @@ export function AppLayout({
               </div>
             )}
 
-            <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-16 lg:pb-0">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className={`min-w-0 flex-1 focus:outline-none ${
+                showMobileBottomNav ? 'pb-24 lg:pb-0' : 'pb-6 lg:pb-0'
+              }`}
+            >
               <Breadcrumbs />
               <motion.div
                 key={location.pathname}
@@ -209,12 +236,16 @@ export function AppLayout({
         {!isWorldMapRoute && (
           <Footer memoryOnly={memoryOnly} isAuthenticated={Boolean(user.uid)} />
         )}
-        {!isLanding && !isWorldMapRoute && <NovaFloatingWidget user={user} />}
-        <MobileBottomNav
-          user={user}
-          onOpenAuth={handleOpenAuth}
-          onLogout={onLogout}
-        />
+        {!isLanding && !isWorldMapRoute && !isActiveAssessment && (
+          <NovaFloatingWidget user={user} bottomNavVisible={showMobileBottomNav} />
+        )}
+        {showMobileBottomNav && (
+          <MobileBottomNav
+            user={user}
+            onOpenAuth={handleOpenAuth}
+            onLogout={onLogout}
+          />
+        )}
 
         {authModalOpen && (
           <Suspense fallback={null}>

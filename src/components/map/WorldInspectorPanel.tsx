@@ -63,10 +63,10 @@ export function WorldInspectorPanel({
   return (
     <aside
       aria-label={`${theme.name} details`}
-      className="sb-card flex max-h-[46vh] flex-col overflow-hidden border border-[#A8B3CF]/25 bg-[#080D1A]/95 backdrop-blur-xl lg:max-h-[calc(100vh-11.5rem)]"
+      className="sb-card flex max-h-[42dvh] flex-col overflow-hidden border border-[#A8B3CF]/25 bg-[#080D1A]/95 backdrop-blur-xl sm:max-h-[48dvh] lg:max-h-[calc(100vh-11.5rem)]"
     >
       {/* World Illustration Banner */}
-      <div className="relative h-32 w-full shrink-0 overflow-hidden sm:h-36">
+      <div className="relative h-28 w-full shrink-0 overflow-hidden sm:h-36">
         <WorldLandscape worldIndex={snapshot.worldIndex} />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080D1A] via-[#080D1A]/35 to-transparent" />
         {onClose && (
@@ -74,7 +74,7 @@ export function WorldInspectorPanel({
             type="button"
             onClick={onClose}
             aria-label="Close world inspector"
-            className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#A8B3CF]/25 bg-[#080D1A]/85 text-[#F8FAFC] hover:border-[#64F4C3]"
+            className="absolute top-2.5 right-2.5 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#A8B3CF]/25 bg-[#080D1A]/85 text-[#F8FAFC] hover:border-[#64F4C3] sm:top-3 sm:right-3 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>

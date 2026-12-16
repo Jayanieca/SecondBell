@@ -42,13 +42,13 @@ export function RoadmapListView({ plan, onOpenQuest }: RoadmapListViewProps) {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5 rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] p-1">
+        <div className="flex max-w-full overflow-x-auto gap-1.5 rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] p-1">
           {filters.map((f) => (
             <button
               key={f.id}
               type="button"
               onClick={() => setFilter(f.id)}
-              className={`whitespace-nowrap shrink-0 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-[40px] sm:min-h-[34px] whitespace-nowrap shrink-0 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors ${
                 filter === f.id
                   ? 'bg-[#64F4C3] text-[#080D1A] font-semibold'
                   : 'text-[#A8B3CF] hover:text-[#F8FAFC]'

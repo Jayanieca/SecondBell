@@ -150,21 +150,21 @@ export function CodeBlock({
   };
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-[#263354] bg-[#060A14]">
-      <div className="flex items-center justify-between gap-2 border-b border-[#263354] bg-[#0B1222] px-3.5 py-2">
-        <div className="flex items-center gap-2 font-mono text-xs">
+    <div className="min-w-0 max-w-full overflow-hidden rounded-[14px] border border-[#263354] bg-[#060A14]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#263354] bg-[#0B1222] px-3.5 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-xs">
           <span className="font-semibold text-[#22D3EE]">{language}</span>
           {title && (
             <>
               <span className="text-[#64748B]" aria-hidden="true">·</span>
-              <span className="text-[#A8B3CF]">{title}</span>
+              <span className="truncate text-[#A8B3CF]">{title}</span>
             </>
           )}
         </div>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#A8B3CF]/20 bg-[#10182B] px-2.5 py-1 font-mono text-[11px] font-medium text-[#F8FAFC] hover:border-[#64F4C3] hover:text-[#64F4C3]"
+          className="inline-flex min-h-[36px] sm:min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-[#A8B3CF]/20 bg-[#10182B] px-2.5 py-1 font-mono text-[11px] font-medium text-[#F8FAFC] hover:border-[#64F4C3] hover:text-[#64F4C3]"
         >
           {copied ? (
             <>
@@ -180,12 +180,12 @@ export function CodeBlock({
         </button>
       </div>
 
-      <div className={`overflow-x-auto p-4 font-mono leading-relaxed ${textSizeClass}`}>
+      <div className={`max-w-full overflow-x-auto p-3.5 sm:p-4 font-mono leading-relaxed ${textSizeClass}`}>
         <table className="w-full border-collapse">
           <tbody>
             {lines.map((line, idx) => (
               <tr key={idx}>
-                <td className="w-8 select-none pr-3 text-right align-top text-xs tabular-nums text-[#475569]">
+                <td className="w-7 sm:w-8 select-none pr-2.5 sm:pr-3 text-right align-top text-xs tabular-nums text-[#475569]">
                   {idx + 1}
                 </td>
                 <td className="whitespace-pre-wrap break-words align-top">

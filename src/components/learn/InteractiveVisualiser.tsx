@@ -14,16 +14,17 @@ function ProgrammingVariableLab({ isBranch }: { isBranch: boolean }) {
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-3 text-xs font-medium text-[#F8FAFC]">
-            <span>Input score: <strong className="font-mono text-[#64F4C3] tabular-nums">{minutes}</strong></span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Math.min(100, minutes)}
-              onChange={(e) => setMinutes(Number(e.target.value))}
-            />
-          </label>
+        <label className="flex w-full min-w-0 flex-wrap items-center gap-3 text-xs font-medium text-[#F8FAFC] sm:w-auto">
+          <span>Input score: <strong className="font-mono text-[#64F4C3] tabular-nums">{minutes}</strong></span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.min(100, minutes)}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+            className="w-full max-w-[200px] sm:w-36"
+          />
+        </label>
           <span className="font-mono text-xs text-[#22D3EE]">
             Branch: {passed ? 'if score >= 60 → Pass' : 'else → Retry'}
           </span>
@@ -65,7 +66,7 @@ function ProgrammingVariableLab({ isBranch }: { isBranch: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-3 text-xs font-medium text-[#F8FAFC]">
+        <label className="flex w-full min-w-0 flex-wrap items-center gap-3 text-xs font-medium text-[#F8FAFC] sm:w-auto">
           <span>Minutes (n): <strong className="font-mono text-[#64F4C3] tabular-nums">{minutes}</strong></span>
           <input
             type="range"
@@ -76,6 +77,7 @@ function ProgrammingVariableLab({ isBranch }: { isBranch: boolean }) {
               setMinutes(Number(e.target.value));
               setStep(0);
             }}
+            className="w-full max-w-[200px] sm:w-36"
           />
         </label>
         <div className="flex items-center gap-2">
@@ -131,7 +133,7 @@ function ProgrammingLoopCallLab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-3 text-xs font-medium text-[#F8FAFC]">
+        <label className="flex w-full min-w-0 flex-wrap items-center gap-3 text-xs font-medium text-[#F8FAFC] sm:w-auto">
           <span>Upper bound (n): <strong className="font-mono text-[#64F4C3] tabular-nums">{limit}</strong></span>
           <input
             type="range"
@@ -143,6 +145,7 @@ function ProgrammingLoopCallLab() {
               setLimit(next);
               setIter((cur) => Math.min(cur, next));
             }}
+            className="w-full max-w-[180px] sm:w-32"
           />
         </label>
         <div className="flex gap-2">
@@ -403,7 +406,7 @@ function CoreSystemsLab({ levelId }: { levelId: string }) {
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-3 text-xs text-[#F8FAFC]">
+          <label className="flex w-full min-w-0 flex-wrap items-center gap-3 text-xs text-[#F8FAFC] sm:w-auto">
             <span>Time Quantum (q): <strong className="font-mono text-[#FBBF24] tabular-nums">{quantum}</strong></span>
             <input
               type="range"
@@ -411,6 +414,7 @@ function CoreSystemsLab({ levelId }: { levelId: string }) {
               max={5}
               value={quantum}
               onChange={(e) => setQuantum(Number(e.target.value))}
+              className="w-full max-w-[180px] sm:w-32"
             />
           </label>
           <span className="font-mono text-xs text-[#64F4C3] tabular-nums">
@@ -674,7 +678,7 @@ function AiDimensionLab({ levelId }: { levelId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-3 text-xs text-[#F8FAFC]">
+        <label className="flex w-full min-w-0 flex-wrap items-center gap-3 text-xs text-[#F8FAFC] sm:w-auto">
           <span>
             Decision Threshold:{' '}
             <strong className="font-mono text-[#C084FC] tabular-nums">
@@ -688,6 +692,7 @@ function AiDimensionLab({ levelId }: { levelId: string }) {
             step={0.05}
             value={threshold}
             onChange={(e) => setThreshold(Number(e.target.value))}
+            className="w-full max-w-[200px] sm:w-36"
           />
         </label>
         <div className="font-mono text-xs text-[#64F4C3] tabular-nums">
@@ -800,7 +805,7 @@ function InternshipCitadelLab({ level }: { level: Level }) {
           ))}
         </div>
       </div>
-      <pre className="m-0 max-h-40 rounded-xl border border-[#A8B3CF]/20 bg-[#060A14] p-3 font-mono text-xs text-[#A7F3D0]">
+      <pre className="m-0 max-h-40 max-w-full overflow-x-auto overflow-y-auto rounded-xl border border-[#A8B3CF]/20 bg-[#060A14] p-3 font-mono text-xs text-[#A7F3D0]">
         {visible.join('\n') || 'No matching log entries.'}
       </pre>
     </div>

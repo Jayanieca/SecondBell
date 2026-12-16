@@ -257,22 +257,22 @@ export function ProjectArenaPage({
   return (
     <div className="space-y-6 pb-12">
       {/* Top Header */}
-      <header className="sb-card border-[#22D3EE]/25 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div className="space-y-2">
+      <header className="sb-card border-[#22D3EE]/25 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-4 sm:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
+          <div className="space-y-2 min-w-0">
             <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#22D3EE]">
-              <Wrench className="h-4 w-4" />
+              <Wrench className="h-4 w-4 shrink-0" />
               <span>Project Arena · Innovation Workshop</span>
             </div>
-            <h1 className="text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+            <h1 className="text-2xl font-bold text-[#F8FAFC] break-words sm:text-4xl">
               Turn knowledge into demonstrable builds.
             </h1>
-            <p className="max-w-2xl mb-0 text-sm text-[#A8B3CF]">
+            <p className="max-w-2xl mb-0 text-xs sm:text-sm text-[#A8B3CF]">
               Architect practical applications, record repository milestones, and complete career capstone challenges for your technical portfolio.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <ContinueAdventureButton size="sm" compact />
             <Button
               variant="violet"
@@ -296,7 +296,7 @@ export function ProjectArenaPage({
       <ContextualNovaTip context="projects" />
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#A8B3CF]/15 pb-4">
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#A8B3CF]/15 pb-3" role="tablist" aria-label="Project arena views">
         {[
           { id: 'recommended', label: 'Recommended', count: 4 },
           { id: 'explore', label: 'Explore Projects', count: PROJECT_CATALOG.length },
@@ -309,9 +309,11 @@ export function ProjectArenaPage({
           return (
             <button
               key={tab.id}
+              role="tab"
+              aria-selected={active}
               type="button"
               onClick={() => setActiveTab(tab.id as ArenaTab)}
-              className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+              className={`min-h-[42px] sm:min-h-[36px] shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                 active
                   ? 'border border-[#22D3EE]/50 bg-[#17223B] text-[#22D3EE]'
                   : 'border border-transparent bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -327,23 +329,23 @@ export function ProjectArenaPage({
       {(activeTab === 'recommended' || activeTab === 'explore' || activeTab === 'saved') && (
         <div className="space-y-6">
           {/* Search & Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[260px]">
-              <Search className="absolute top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="relative w-full min-w-0 sm:flex-1 sm:min-w-[240px]">
+              <Search className="absolute top-3.5 sm:top-3 left-3 h-4 w-4 text-[#A8B3CF]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search projects by title, description, or skill..."
-                className="w-full rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] pl-9 pr-4 py-2.5 text-xs text-[#F8FAFC] placeholder:text-[#A8B3CF]/50"
+                className="w-full min-h-[44px] sm:min-h-[38px] rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] pl-9 pr-4 py-2 text-xs text-[#F8FAFC] placeholder:text-[#A8B3CF]/50"
               />
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] px-3 py-2 text-xs text-[#F8FAFC]"
+                className="min-h-[44px] sm:min-h-[38px] w-full sm:w-auto rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] px-3 py-2 text-xs text-[#F8FAFC]"
               >
                 <option value="All">All Categories</option>
                 <option value="Programming">Programming</option>
@@ -359,7 +361,7 @@ export function ProjectArenaPage({
               <select
                 value={selectedDifficulty}
                 onChange={(e) => setSelectedDifficulty(e.target.value)}
-                className="rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] px-3 py-2 text-xs text-[#F8FAFC]"
+                className="min-h-[44px] sm:min-h-[38px] w-full sm:w-auto rounded-[12px] border border-[#A8B3CF]/20 bg-[#10182B] px-3 py-2 text-xs text-[#F8FAFC]"
               >
                 <option value="All">All Difficulties</option>
                 <option value="Beginner">Beginner</option>
@@ -435,7 +437,8 @@ export function ProjectArenaPage({
                       <button
                         type="button"
                         onClick={() => toggleSavedIdea(item.id)}
-                        className={`rounded-xl border p-2.5 transition-colors ${
+                        aria-label={isSaved ? `Remove ${item.title} from saved ideas` : `Save ${item.title} for later`}
+                        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border p-2.5 transition-colors ${
                           isSaved
                             ? 'border-[#FBBF24] bg-[#FBBF24]/20 text-[#FBBF24]'
                             : 'border-[#A8B3CF]/20 bg-[#17223B] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -554,9 +557,9 @@ export function ProjectArenaPage({
                         href={ws.repoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs text-[#22D3EE] hover:underline"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 text-xs text-[#22D3EE] hover:underline break-all"
                       >
-                        <FolderGit2 className="h-3.5 w-3.5" />
+                        <FolderGit2 className="h-3.5 w-3.5 shrink-0" />
                         <span>Repository Link</span>
                       </a>
                     )}
@@ -579,7 +582,7 @@ export function ProjectArenaPage({
                   key={rName}
                   type="button"
                   onClick={() => setSelectedCapstoneRole(rName)}
-                  className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  className={`min-h-[42px] sm:min-h-[36px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                     active
                       ? 'border-[#FBBF24] bg-[#FBBF24]/15 text-[#FBBF24]'
                       : 'border-[#A8B3CF]/20 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -592,7 +595,7 @@ export function ProjectArenaPage({
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="sb-card space-y-5 p-6">
+            <section className="sb-card space-y-5 p-4 sm:p-6">
               <div>
                 <div className="font-mono text-xs font-semibold uppercase tracking-wider text-[#FBBF24]">
                   Career Capstone · {selectedCapstoneRole}
@@ -662,7 +665,7 @@ export function ProjectArenaPage({
           subtitle={`${activeProject.category} · ${activeProject.difficulty} · ~${activeProject.estimatedHours}h`}
           maxWidthClass="max-w-3xl"
         >
-          <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-2">
+          <div className="space-y-6 max-h-[75dvh] overflow-y-auto pr-1 sm:pr-2">
             <div>
               <p className="text-sm text-[#F8FAFC] leading-relaxed">{activeProject.description}</p>
               <div className="mt-3 rounded-xl border border-[#A8B3CF]/15 bg-[#080D1A] p-4 text-xs space-y-2">
@@ -682,7 +685,7 @@ export function ProjectArenaPage({
                   return (
                     <label
                       key={idx}
-                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-xs transition-colors ${
+                      className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border p-3 text-xs transition-colors ${
                         checked
                           ? 'border-[#64F4C3]/40 bg-[#64F4C3]/10 text-[#F8FAFC]'
                           : 'border-[#A8B3CF]/15 bg-[#080D1A] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -692,9 +695,9 @@ export function ProjectArenaPage({
                         type="checkbox"
                         checked={checked}
                         onChange={() => handleToggleMilestone(idx)}
-                        className="h-4 w-4 accent-[#64F4C3]"
+                        className="h-4 w-4 shrink-0 accent-[#64F4C3]"
                       />
-                      <span>{m}</span>
+                      <span className="min-w-0 break-words">{m}</span>
                     </label>
                   );
                 })}
@@ -715,7 +718,7 @@ export function ProjectArenaPage({
                     if (urlError) setUrlError('');
                   }}
                   placeholder="https://github.com/username/project"
-                  className="mt-1 w-full rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 font-mono text-xs text-[#F8FAFC]"
+                  className="mt-1 min-h-[44px] sm:min-h-[38px] w-full rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 font-mono text-xs text-[#F8FAFC]"
                 />
               </label>
               {urlError && <p className="m-0 text-xs text-[#FBBF24]">{urlError}</p>}
@@ -727,7 +730,7 @@ export function ProjectArenaPage({
                   value={liveUrl}
                   onChange={(e) => setLiveUrl(e.target.value)}
                   placeholder="https://project.vercel.app"
-                  className="mt-1 w-full rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 font-mono text-xs text-[#F8FAFC]"
+                  className="mt-1 min-h-[44px] sm:min-h-[38px] w-full rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3.5 py-2 font-mono text-xs text-[#F8FAFC]"
                 />
               </label>
 

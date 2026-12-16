@@ -8,11 +8,11 @@ export function AboutPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 pb-12">
-      <div className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
+      <div className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-4 sm:p-8">
         <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#64F4C3]">
           About SECOND BELL · Track B
         </span>
-        <h1 className="mt-2 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+        <h1 className="mt-2 text-2xl font-bold text-[#F8FAFC] break-words sm:text-4xl">
           Don’t just learn skills. Level up through them.
         </h1>
         <p className="mt-3 text-base text-[#A8B3CF]">
@@ -113,15 +113,15 @@ export function AboutPage() {
         </p>
       </section>
 
-      <div className="flex flex-wrap gap-3 justify-center">
-        <Button variant="primary" onClick={() => navigate('/character')}>
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 justify-center">
+        <Button variant="primary" className="w-full sm:w-auto" onClick={() => navigate('/character')}>
           <Sparkles className="h-4 w-4" />
           Customize Character
         </Button>
-        <Button variant="secondary" onClick={() => navigate('/worlds')}>
+        <Button variant="secondary" className="w-full sm:w-auto" onClick={() => navigate('/worlds')}>
           Explore World Map
         </Button>
-        <Button variant="ghost" onClick={() => navigate('/dashboard')}>
+        <Button variant="ghost" className="w-full sm:w-auto" onClick={() => navigate('/dashboard')}>
           Open Dashboard
         </Button>
       </div>

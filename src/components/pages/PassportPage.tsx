@@ -212,13 +212,13 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </header>
 
       {/* A. STUDENT PROFILE HEADER */}
-      <section className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8 space-y-6 print:border-slate-300">
-        <div className="flex flex-wrap items-center justify-between gap-6">
-          <div className="flex flex-wrap items-center gap-6 min-w-0 flex-1">
+      <section className="sb-card border-[#64F4C3]/20 bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-4 sm:p-8 space-y-6 print:border-slate-300 print:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-6">
+          <div className="flex flex-col items-start sm:flex-row sm:items-center gap-4 sm:gap-6 min-w-0 flex-1">
             <PlayerAvatar user={user} size="lg" showBadge />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC]">
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] break-words">
                   {user.name}
                 </h2>
                 {user.nickname && (
@@ -282,10 +282,10 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* B. DEMONSTRATED SKILLS TABLE */}
-      <section className="sb-card p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="sb-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
-            <ShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>Demonstrated Technical Skills</span>
           </div>
           <span className="font-mono text-xs text-[#A8B3CF]">
@@ -360,9 +360,9 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* C. COMPLETED LEARNING WORLDS */}
-      <section className="sb-card p-6 space-y-4">
+      <section className="sb-card p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
-          <BookOpen className="h-4 w-4" />
+          <BookOpen className="h-4 w-4 shrink-0" />
           <span>Completed Learning Worlds (Track B)</span>
         </div>
 
@@ -394,9 +394,9 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* D. CODING AND PRACTICAL EVIDENCE */}
-      <section className="sb-card p-6 space-y-4">
+      <section className="sb-card p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#8B5CF6]">
-          <Code2 className="h-4 w-4" />
+          <Code2 className="h-4 w-4 shrink-0" />
           <span>Coding Arena & Boss Battle Verifications</span>
         </div>
 
@@ -428,10 +428,10 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* E. PROJECT PORTFOLIO */}
-      <section className="sb-card p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="sb-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#FBBF24]">
-            <FolderGit2 className="h-4 w-4" />
+            <FolderGit2 className="h-4 w-4 shrink-0" />
             <span>Practical Project Portfolio</span>
           </div>
           <span className="font-mono text-xs text-[#A8B3CF]">
@@ -497,13 +497,13 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* F. PINNED ACHIEVEMENTS SHOWCASE */}
-      <section className="sb-card p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="sb-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#F472B6]">
-            <Award className="h-4 w-4" />
+            <Award className="h-4 w-4 shrink-0" />
             <span>Featured Achievements Showcase</span>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/achievements')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/achievements')} className="print:hidden">
             <span>Pin up to 5 in Trophy Room</span>
           </Button>
         </div>
@@ -529,13 +529,13 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
       </section>
 
       {/* G. CAREER ROADMAP MILESTONES */}
-      <section className="sb-card p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="sb-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
-            <Route className="h-4 w-4" />
+            <Route className="h-4 w-4 shrink-0" />
             <span>{user.role} Roadmap Progress</span>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/roadmap')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/roadmap')} className="print:hidden">
             <span>View Full Roadmap</span>
           </Button>
         </div>
@@ -547,15 +547,15 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
             return (
               <div
                 key={lvlId}
-                className="flex items-center justify-between rounded-xl border border-[#A8B3CF]/15 bg-[#17223B]/40 px-3.5 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#A8B3CF]/15 bg-[#17223B]/40 px-3.5 py-2.5 text-xs"
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="font-mono text-[11px] text-[#A8B3CF]">0{idx + 1}</span>
-                  <span className="font-mono font-bold text-[#64F4C3]">{lvlId}</span>
-                  <span className="text-[#F8FAFC]">{lvl?.title}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="font-mono text-[11px] text-[#A8B3CF] shrink-0">0{idx + 1}</span>
+                  <span className="font-mono font-bold text-[#64F4C3] shrink-0">{lvlId}</span>
+                  <span className="text-[#F8FAFC] break-words">{lvl?.title}</span>
                 </div>
                 <span
-                  className={`font-mono font-semibold text-[11px] ${
+                  className={`font-mono font-semibold text-[11px] shrink-0 ${
                     isDone ? 'text-[#64F4C3]' : 'text-[#A8B3CF]'
                   }`}
                 >
@@ -587,7 +587,7 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
         subtitle="Select sections to include in your print-ready technical portfolio."
       >
         <div className="space-y-4">
-          <div className="space-y-2.5">
+          <div className="space-y-1.5">
             {Object.entries({
               profile: 'Student Profile & Overview',
               skills: 'Demonstrated Technical Skills Matrix',
@@ -597,14 +597,14 @@ export function PassportPage({ user, onToggleFavourite }: PassportPageProps) {
               achievements: 'Earned Achievements & Badges',
               roadmap: 'Career Roadmap Progress',
             }).map(([key, label]) => (
-              <label key={key} className="flex items-center gap-3 text-sm text-[#F8FAFC] cursor-pointer">
+              <label key={key} className="flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-1.5 text-sm text-[#F8FAFC] cursor-pointer hover:bg-[#17223B]/50">
                 <input
                   type="checkbox"
                   checked={exportSections[key as keyof typeof exportSections]}
                   onChange={(e) =>
                     setExportSections((prev) => ({ ...prev, [key]: e.target.checked }))
                   }
-                  className="rounded"
+                  className="h-4 w-4 shrink-0 rounded accent-[#64F4C3]"
                 />
                 <span>{label}</span>
               </label>

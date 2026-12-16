@@ -82,6 +82,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
     documentation: 15,
   });
   const [processing, setProcessing] = useState<boolean>(false);
+  const [mobilePane, setMobilePane] = useState<'queue' | 'detail'>('queue');
 
   // Check if current user is provisioned in Firestore reviewers/{uid}
   useEffect(() => {
@@ -253,7 +254,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
   return (
     <div className="space-y-6 pb-12">
       {/* Reviewer Header */}
-      <header className="sb-card border-[#8B5CF6]/30 bg-gradient-to-br from-[#13132B] via-[#0D1224] to-[#060A14] p-6 sm:p-8">
+      <header className="sb-card border-[#8B5CF6]/30 bg-gradient-to-br from-[#13132B] via-[#0D1224] to-[#060A14] p-4 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#C4B5FD]">
@@ -311,102 +312,140 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
           </p>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column: Submissions Queue */}
-          <section className="lg:col-span-5 space-y-4">
-            <div className="sb-card p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="font-semibold text-[#F8FAFC] flex items-center gap-1.5">
-                  <Filter className="h-3.5 w-3.5 text-[#22D3EE]" />{' '}
-                  {isAuthorizedReviewer ? 'Submission Queue' : 'My Submissions'} ({filteredSubmissions.length})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('All');
-                    setCategoryFilter('All');
-                    setSearchQuery('');
-                  }}
-                  className="text-[#A8B3CF] hover:text-[#F8FAFC] hover:underline"
-                >
-                  Reset Filters
-                </button>
-              </div>
+        <div className="space-y-4">
+          {/* Mobile / Tablet Queue vs Detail Switcher (< lg) */}
+          <div
+            className="flex lg:hidden items-center gap-1.5 rounded-[14px] border border-[#A8B3CF]/20 bg-[#0B1222] p-1"
+            role="tablist"
+            aria-label="Reviewer workspace view"
+          >
+            <button
+              role="tab"
+              aria-selected={mobilePane === 'queue'}
+              type="button"
+              onClick={() => setMobilePane('queue')}
+              className={`min-h-[42px] flex-1 rounded-[10px] px-3 py-2 text-xs font-semibold transition-colors ${
+                mobilePane === 'queue'
+                  ? 'bg-[#8B5CF6] text-[#F8FAFC]'
+                  : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
+              }`}
+            >
+              Queue ({filteredSubmissions.length})
+            </button>
+            <button
+              role="tab"
+              aria-selected={mobilePane === 'detail'}
+              type="button"
+              onClick={() => setMobilePane('detail')}
+              className={`min-h-[42px] flex-1 rounded-[10px] px-3 py-2 text-xs font-semibold transition-colors ${
+                mobilePane === 'detail'
+                  ? 'bg-[#8B5CF6] text-[#F8FAFC]'
+                  : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
+              }`}
+            >
+              Active Submission
+            </button>
+          </div>
 
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A8B3CF]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search student or project title..."
-                  className="w-full rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] pl-8 pr-3 py-2 text-xs text-[#F8FAFC]"
-                />
-              </div>
-
-              <div className="flex gap-2">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="flex-1 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1.5 text-xs text-[#F8FAFC]"
-                >
-                  <option value="All">All Statuses</option>
-                  <option value="Pending Review">Pending Review</option>
-                  <option value="Changes Requested">Changes Requested</option>
-                  <option value="Verified">Verified</option>
-                  <option value="Resubmitted">Resubmitted</option>
-                </select>
-
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="flex-1 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1.5 text-xs text-[#F8FAFC]"
-                >
-                  <option value="All">All Tracks</option>
-                  <option value="Programming">Programming</option>
-                  <option value="DSA">DSA</option>
-                  <option value="Software Builder">Software Builder</option>
-                  <option value="AI & ML">AI & ML</option>
-                </select>
-              </div>
-            </div>
-
-            {loadError && (
-              <div className="rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 p-3 text-xs text-[#FCA5A5]">
-                {loadError}
-              </div>
-            )}
-
-            <div className="space-y-2.5 max-h-[620px] overflow-y-auto pr-1">
-              {loadingSubmissions ? (
-                <div className="sb-card p-6 text-center text-xs text-[#A8B3CF]">
-                  Loading Firestore submissions...
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left Column: Submissions Queue */}
+            <section className={`lg:col-span-5 space-y-4 ${mobilePane === 'queue' ? 'block' : 'hidden lg:block'}`}>
+              <div className="sb-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <span className="font-semibold text-[#F8FAFC] flex items-center gap-1.5">
+                    <Filter className="h-3.5 w-3.5 text-[#22D3EE]" />{' '}
+                    {isAuthorizedReviewer ? 'Submission Queue' : 'My Submissions'} ({filteredSubmissions.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('All');
+                      setCategoryFilter('All');
+                      setSearchQuery('');
+                    }}
+                    className="min-h-[36px] px-1 text-[#A8B3CF] hover:text-[#F8FAFC] hover:underline"
+                  >
+                    Reset Filters
+                  </button>
                 </div>
-              ) : filteredSubmissions.length === 0 ? (
-                <div className="sb-card p-6 text-center text-xs text-[#A8B3CF]">
-                  No project submissions found in Firestore for the current filters.
-                </div>
-              ) : (
-                filteredSubmissions.map((sub) => {
-                  const active = sub.id === activeSubmission?.id;
-                  const statusColor =
-                    sub.status === 'Verified'
-                      ? 'text-[#64F4C3] border-[#64F4C3]/40 bg-[#64F4C3]/10'
-                      : sub.status === 'Changes Requested'
-                      ? 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#FBBF24]/10'
-                      : 'text-[#22D3EE] border-[#22D3EE]/40 bg-[#22D3EE]/10';
 
-                  return (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={() => setSelectedSubmissionId(sub.id)}
-                      className={`w-full text-left rounded-xl border p-3.5 transition-all ${
-                        active
-                          ? 'border-[#8B5CF6] bg-[#17203A] shadow-[0_4px_16px_rgba(139,92,246,0.15)]'
-                          : 'border-[#A8B3CF]/15 bg-[#0A0F1E] hover:border-[#A8B3CF]/30'
-                      }`}
-                    >
+                <div className="relative">
+                  <Search className="absolute left-3 top-3.5 sm:top-2.5 h-3.5 w-3.5 text-[#A8B3CF]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search student or project title..."
+                    className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] pl-8 pr-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
+
+                <div className="flex flex-col min-[360px]:flex-row gap-2">
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="min-h-[44px] sm:min-h-[36px] flex-1 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1.5 text-xs text-[#F8FAFC]"
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="Pending Review">Pending Review</option>
+                    <option value="Changes Requested">Changes Requested</option>
+                    <option value="Verified">Verified</option>
+                    <option value="Resubmitted">Resubmitted</option>
+                  </select>
+
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="min-h-[44px] sm:min-h-[36px] flex-1 rounded-xl border border-[#A8B3CF]/20 bg-[#080D1A] px-2.5 py-1.5 text-xs text-[#F8FAFC]"
+                  >
+                    <option value="All">All Tracks</option>
+                    <option value="Programming">Programming</option>
+                    <option value="DSA">DSA</option>
+                    <option value="Software Builder">Software Builder</option>
+                    <option value="AI & ML">AI & ML</option>
+                  </select>
+                </div>
+              </div>
+
+              {loadError && (
+                <div className="rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 p-3 text-xs text-[#FCA5A5]">
+                  {loadError}
+                </div>
+              )}
+
+              <div className="space-y-2.5 max-h-[620px] overflow-y-auto pr-1">
+                {loadingSubmissions ? (
+                  <div className="sb-card p-6 text-center text-xs text-[#A8B3CF]">
+                    Loading Firestore submissions...
+                  </div>
+                ) : filteredSubmissions.length === 0 ? (
+                  <div className="sb-card p-6 text-center text-xs text-[#A8B3CF]">
+                    No project submissions found in Firestore for the current filters.
+                  </div>
+                ) : (
+                  filteredSubmissions.map((sub) => {
+                    const active = sub.id === activeSubmission?.id;
+                    const statusColor =
+                      sub.status === 'Verified'
+                        ? 'text-[#64F4C3] border-[#64F4C3]/40 bg-[#64F4C3]/10'
+                        : sub.status === 'Changes Requested'
+                        ? 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#FBBF24]/10'
+                        : 'text-[#22D3EE] border-[#22D3EE]/40 bg-[#22D3EE]/10';
+
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSubmissionId(sub.id);
+                          setMobilePane('detail');
+                        }}
+                        className={`w-full text-left rounded-xl border p-3.5 transition-all ${
+                          active
+                            ? 'border-[#8B5CF6] bg-[#17203A] shadow-[0_4px_16px_rgba(139,92,246,0.15)]'
+                            : 'border-[#A8B3CF]/15 bg-[#0A0F1E] hover:border-[#A8B3CF]/30'
+                        }`}
+                      >
                       <div className="flex items-center justify-between text-[11px] font-mono">
                         <span className="text-[#A8B3CF]">{sub.category}</span>
                         <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${statusColor}`}>
@@ -432,16 +471,16 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
           </section>
 
           {/* Right Column: Evidence Inspection & Rubric Grading */}
-          <section className="lg:col-span-7 space-y-5">
+          <section className={`lg:col-span-7 space-y-5 min-w-0 ${mobilePane === 'detail' ? 'block' : 'hidden lg:block'}`}>
             {activeSubmission ? (
               <>
-                <div className="sb-card p-6 space-y-5">
+                <div className="sb-card p-4 sm:p-6 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#A8B3CF]/15 pb-4">
-                    <div>
+                    <div className="min-w-0">
                       <span className="font-mono text-xs uppercase tracking-wider text-[#22D3EE]">
                         Candidate Submission · {activeSubmission.category}
                       </span>
-                      <h2 className="text-xl font-bold text-[#F8FAFC] mt-0.5">
+                      <h2 className="text-xl font-bold text-[#F8FAFC] mt-0.5 break-words">
                         {activeSubmission.projectTitle}
                       </h2>
                       <p className="m-0 text-xs text-[#A8B3CF]">
@@ -449,17 +488,17 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
                       </p>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       {activeSubmission.repoUrl && (
                         <a
                           href={activeSubmission.repoUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#64F4C3] hover:text-[#64F4C3]"
+                          className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#64F4C3] hover:text-[#64F4C3] break-all"
                         >
-                          <FolderGit2 className="h-3.5 w-3.5" />
+                          <FolderGit2 className="h-3.5 w-3.5 shrink-0" />
                           <span>Inspect Repo</span>
-                          <ExternalLink className="h-3 w-3" />
+                          <ExternalLink className="h-3 w-3 shrink-0" />
                         </a>
                       )}
                       {activeSubmission.liveUrl && (
@@ -467,10 +506,10 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
                           href={activeSubmission.liveUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-1.5 text-xs font-semibold text-[#22D3EE] hover:border-[#22D3EE]"
+                          className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-xl border border-[#A8B3CF]/25 bg-[#17223B] px-3 py-1.5 text-xs font-semibold text-[#22D3EE] hover:border-[#22D3EE] break-all"
                         >
                           <span>Live Demo</span>
-                          <ExternalLink className="h-3 w-3" />
+                          <ExternalLink className="h-3 w-3 shrink-0" />
                         </a>
                       )}
                     </div>
@@ -683,6 +722,7 @@ export function ReviewerWorkspacePage({ user }: ReviewerWorkspacePageProps) {
               </div>
             )}
           </section>
+          </div>
         </div>
       )}
     </div>

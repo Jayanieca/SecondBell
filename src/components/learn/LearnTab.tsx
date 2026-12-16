@@ -140,29 +140,30 @@ export function LearnTab({
       )}
 
       {/* Sticky Compact Reader Controls & Section Mini-Navigation */}
-      <div className="sticky top-16 z-20 rounded-2xl border border-[#A8B3CF]/20 bg-[#0B1222]/95 px-4 py-3 shadow-lg backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="text-xs">
-              <span className="text-[#A8B3CF]">Study:</span>{' '}
+      <div className="sticky top-2 z-20 rounded-2xl border border-[#A8B3CF]/20 bg-[#0B1222]/95 px-3 py-2 shadow-lg backdrop-blur-md sm:top-16 sm:px-4 sm:py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="hidden text-[#A8B3CF] sm:inline">Study:</span>
               <strong className="font-mono tabular-nums text-[#64F4C3]">{readingPct}%</strong>
             </div>
-            <div className="h-2 w-24 overflow-hidden rounded-full bg-[#17223B]">
+            <div className="h-2 w-14 overflow-hidden rounded-full bg-[#17223B] sm:w-24">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#22D3EE] to-[#64F4C3] transition-all duration-300"
                 style={{ width: `${readingPct}%` }}
               />
             </div>
 
-            <div className="hidden items-center gap-1.5 border-l border-[#A8B3CF]/15 pl-3 sm:flex">
+            <div className="flex items-center gap-1 border-l border-[#A8B3CF]/15 pl-2 sm:pl-3">
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={activeSection === 0}
                 onClick={() => setActiveSection((s) => Math.max(0, s - 1))}
+                aria-label="Previous lesson section"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Prev</span>
+                <span className="hidden sm:inline">Prev</span>
               </Button>
               <span className="font-mono text-xs tabular-nums text-[#F8FAFC]">
                 {activeSection + 1}/{SECTIONS.length}
@@ -172,17 +173,18 @@ export function LearnTab({
                 size="sm"
                 disabled={activeSection === SECTIONS.length - 1}
                 onClick={() => setActiveSection((s) => Math.min(SECTIONS.length - 1, s + 1))}
+                aria-label="Next lesson section"
               >
-                <span>Next</span>
+                <span className="hidden sm:inline">Next</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Adjustable Font Size */}
             <div
-              className="flex items-center gap-1 rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] p-0.5 text-xs"
+              className="flex items-center gap-0.5 rounded-lg border border-[#A8B3CF]/20 bg-[#080D1A] p-0.5 text-xs"
               role="group"
               aria-label="Reading font size"
             >
@@ -191,7 +193,7 @@ export function LearnTab({
                   key={sz}
                   type="button"
                   onClick={() => onSetFontSize(sz)}
-                  className={`rounded-md px-2 py-1 font-mono uppercase ${
+                  className={`min-h-[34px] min-w-[32px] rounded-md px-2 py-1 font-mono uppercase sm:min-h-[28px] sm:min-w-[28px] ${
                     user.learningFontSize === sz
                       ? 'bg-[#64F4C3] font-bold text-[#080D1A]'
                       : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -206,12 +208,18 @@ export function LearnTab({
               variant={isBookmarked ? 'gold' : 'secondary'}
               size="sm"
               onClick={onToggleBookmark}
+              aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark lesson'}
             >
               <Bookmark className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{isBookmarked ? 'Bookmarked' : 'Bookmark'}</span>
             </Button>
 
-            <Button variant="secondary" size="sm" onClick={onToggleFocusMode}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onToggleFocusMode}
+              className="hidden lg:inline-flex"
+            >
               {focusMode ? (
                 <>
                   <Minimize2 className="h-3.5 w-3.5" />
@@ -229,7 +237,11 @@ export function LearnTab({
       </div>
 
       {/* Section Stepper */}
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lesson sections">
+      <div
+        className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap"
+        role="tablist"
+        aria-label="Lesson sections"
+      >
         {SECTIONS.map((sec) => (
           <button
             key={sec.id}
@@ -237,7 +249,7 @@ export function LearnTab({
             role="tab"
             aria-selected={activeSection === sec.id}
             onClick={() => setActiveSection(sec.id)}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`min-h-[42px] shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
               activeSection === sec.id
                 ? 'border-[#64F4C3] bg-[#17223B] text-[#64F4C3]'
                 : 'border-[#A8B3CF]/15 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -249,13 +261,13 @@ export function LearnTab({
       </div>
 
       {/* Structured Textbook Content */}
-      <article className="sb-card space-y-6 p-6 sm:p-8">
+      <article className="sb-card min-w-0 space-y-6 p-4 sm:p-8">
         {activeSection === 0 && (
           <section className="space-y-4">
-            <h2 className="text-2xl font-bold text-[#F8FAFC]">
+            <h2 className="text-xl font-bold text-[#F8FAFC] sm:text-2xl">
               01. Learning Objectives & Concept Scope
             </h2>
-            <p className={`text-[#F8FAFC]/90 ${proseSizeClass}`}>{level.objective}</p>
+            <p className={`sb-prose text-[#F8FAFC]/90 ${proseSizeClass}`}>{level.objective}</p>
 
             <div className="grid gap-4 border-t border-[#A8B3CF]/15 pt-4 sm:grid-cols-2">
               <div>
@@ -284,7 +296,7 @@ export function LearnTab({
 
         {activeSection === 1 && (
           <section className="space-y-5">
-            <h2 className="text-2xl font-bold text-[#F8FAFC]">
+            <h2 className="text-xl font-bold text-[#F8FAFC] sm:text-2xl">
               02. Core Study Notes & Definitions
             </h2>
             <div className={`space-y-4 text-[#F8FAFC]/90 ${proseSizeClass}`}>
@@ -293,7 +305,7 @@ export function LearnTab({
                   <div className="mb-1.5 font-mono text-xs font-semibold text-[#64F4C3]">
                     Concept Note {idx + 1}
                   </div>
-                  <p className="m-0">{note}</p>
+                  <p className="sb-prose m-0">{note}</p>
                 </div>
               ))}
             </div>

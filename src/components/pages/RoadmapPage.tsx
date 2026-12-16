@@ -81,7 +81,7 @@ export function RoadmapPage({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 shrink-0">
+        <div className="flex flex-wrap gap-2.5">
           <ContinueAdventureButton user={user} size="sm" compact />
           <Button variant="violet" size="sm" onClick={() => navigate('/assessment')}>
             <Target className="h-4 w-4" />
@@ -131,14 +131,14 @@ export function RoadmapPage({
         <div
           role="tablist"
           aria-label="Roadmap view modes"
-          className="inline-flex flex-wrap gap-1.5 rounded-[12px] border border-[#A8B3CF]/20 bg-[#0B1222] p-1"
+          className="inline-flex max-w-full overflow-x-auto gap-1.5 rounded-[12px] border border-[#A8B3CF]/20 bg-[#0B1222] p-1"
         >
           <button
             role="tab"
             type="button"
             aria-selected={viewMode === 'journey'}
             onClick={() => setViewMode('journey')}
-            className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-[8px] px-3.5 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[42px] sm:min-h-[36px] items-center gap-2 whitespace-nowrap shrink-0 rounded-[8px] px-3.5 py-2 text-xs font-semibold transition-colors ${
               viewMode === 'journey'
                 ? 'bg-[#64F4C3] text-[#080D1A]'
                 : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -153,7 +153,7 @@ export function RoadmapPage({
             type="button"
             aria-selected={viewMode === 'list'}
             onClick={() => setViewMode('list')}
-            className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-[8px] px-3.5 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[42px] sm:min-h-[36px] items-center gap-2 whitespace-nowrap shrink-0 rounded-[8px] px-3.5 py-2 text-xs font-semibold transition-colors ${
               viewMode === 'list'
                 ? 'bg-[#64F4C3] text-[#080D1A]'
                 : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -168,7 +168,7 @@ export function RoadmapPage({
             type="button"
             aria-selected={viewMode === 'weekly'}
             onClick={() => setViewMode('weekly')}
-            className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-[8px] px-3.5 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[42px] sm:min-h-[36px] items-center gap-2 whitespace-nowrap shrink-0 rounded-[8px] px-3.5 py-2 text-xs font-semibold transition-colors ${
               viewMode === 'weekly'
                 ? 'bg-[#64F4C3] text-[#080D1A]'
                 : 'text-[#A8B3CF] hover:text-[#F8FAFC]'

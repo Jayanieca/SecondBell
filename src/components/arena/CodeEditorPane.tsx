@@ -1,4 +1,9 @@
-import { useEffect, useRef } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+} from 'react';
 import { EditorState, Compartment, type Extension } from '@codemirror/state';
 import {
   EditorView,
@@ -7,7 +12,14 @@ import {
   highlightActiveLine,
   highlightActiveLineGutter,
 } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  redo,
+  undo,
+} from '@codemirror/commands';
 import {
   bracketMatching,
   defaultHighlightStyle,
@@ -15,6 +27,7 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { oneDark } from '@codemirror/theme-one-dark';
+import { Redo2, Undo2 } from 'lucide-react';
 
 export type EditorLanguageId =
   | 'python'
@@ -29,6 +42,13 @@ export type EditorLanguageId =
 
 export type EditorThemeId = 'one-dark' | 'midnight';
 
+export interface CodeEditorHandle {
+  insertText: (text: string, cursorOffset?: number) => void;
+  undo: () => void;
+  redo: () => void;
+  focus: () => void;
+}
+
 interface CodeEditorPaneProps {
   value: string;
   onChange: (next: string) => void;
@@ -37,7 +57,25 @@ interface CodeEditorPaneProps {
   fontSize?: 12 | 14 | 16;
   minHeight?: string;
   ariaLabel?: string;
+  showMobileToolbar?: boolean;
 }
+
+const MOBILE_SYMBOLS: Array<{ label: string; text: string; offset?: number; ariaLabel: string }> = [
+  { label: 'Tab', text: '  ', ariaLabel: 'Insert 2-space indent' },
+  { label: '()', text: '()', offset: 1, ariaLabel: 'Insert parentheses' },
+  { label: '[]', text: '[]', offset: 1, ariaLabel: 'Insert square brackets' },
+  { label: '{}', text: '{}', offset: 1, ariaLabel: 'Insert curly braces' },
+  { label: ':', text: ':', ariaLabel: 'Insert colon' },
+  { label: ';', text: ';', ariaLabel: 'Insert semicolon' },
+  { label: '=', text: '=', ariaLabel: 'Insert equals' },
+  { label: '+', text: '+', ariaLabel: 'Insert plus' },
+  { label: '-', text: '-', ariaLabel: 'Insert minus' },
+  { label: '"', text: '""', offset: 1, ariaLabel: 'Insert double quotes' },
+  { label: "'", text: "''", offset: 1, ariaLabel: 'Insert single quotes' },
+  { label: '=>', text: '=>', ariaLabel: 'Insert arrow' },
+  { label: '<', text: '<', ariaLabel: 'Insert less-than' },
+  { label: '>', text: '>', ariaLabel: 'Insert greater-than' },
+];
 
 const languageExtensionCache = new Map<EditorLanguageId, Promise<Extension>>();
 
@@ -130,23 +168,61 @@ function buildOneDarkSizeTheme(fontSize: number) {
   });
 }
 
-export function CodeEditorPane({
-  value,
-  onChange,
-  language,
-  theme = 'one-dark',
-  fontSize = 14,
-  minHeight = '320px',
-  ariaLabel = 'Code editor',
-}: CodeEditorPaneProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const viewRef = useRef<EditorView | null>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+export const CodeEditorPane = forwardRef<CodeEditorHandle, CodeEditorPaneProps>(
+  function CodeEditorPane(
+    {
+      value,
+      onChange,
+      language,
+      theme = 'one-dark',
+      fontSize = 14,
+      minHeight = '320px',
+      ariaLabel = 'Code editor',
+      showMobileToolbar = true,
+    },
+    ref
+  ) {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const viewRef = useRef<EditorView | null>(null);
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
 
-  const langCompartment = useRef(new Compartment());
-  const themeCompartment = useRef(new Compartment());
-  const sizeCompartment = useRef(new Compartment());
+    const langCompartment = useRef(new Compartment());
+    const themeCompartment = useRef(new Compartment());
+    const sizeCompartment = useRef(new Compartment());
+
+    const handleInsertText = (text: string, cursorOffset = 0) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const { from, to } = view.state.selection.main;
+      const anchor = from + (cursorOffset > 0 ? cursorOffset : text.length);
+      view.dispatch({
+        changes: { from, to, insert: text },
+        selection: { anchor },
+      });
+      view.focus();
+    };
+
+    const handleUndo = () => {
+      const view = viewRef.current;
+      if (!view) return;
+      undo(view);
+      view.focus();
+    };
+
+    const handleRedo = () => {
+      const view = viewRef.current;
+      if (!view) return;
+      redo(view);
+      view.focus();
+    };
+
+    useImperativeHandle(ref, () => ({
+      insertText: handleInsertText,
+      undo: handleUndo,
+      redo: handleRedo,
+      focus: () => viewRef.current?.focus(),
+    }));
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -243,10 +319,52 @@ export function CodeEditorPane({
     });
   }, [theme, fontSize]);
 
-  return (
-    <div
-      ref={containerRef}
-      className="overflow-hidden rounded-[14px] border border-[#A8B3CF]/20 bg-[#060A14]"
-    />
-  );
-}
+    return (
+      <div className="min-w-0 max-w-full space-y-2">
+        {showMobileToolbar && (
+          <div
+            role="toolbar"
+            aria-label="Mobile coding symbol keys"
+            className="flex items-center gap-1 overflow-x-auto rounded-xl border border-[#A8B3CF]/20 bg-[#0B1222] p-1 lg:hidden"
+          >
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleUndo}
+              aria-label="Undo edit"
+              className="inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-[#A8B3CF]/15 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleRedo}
+              aria-label="Redo edit"
+              className="inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-[#A8B3CF]/15 bg-[#10182B] text-[#A8B3CF] hover:text-[#F8FAFC]"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+            <span className="mx-0.5 h-5 w-px shrink-0 bg-[#A8B3CF]/20" aria-hidden="true" />
+            {MOBILE_SYMBOLS.map((sym) => (
+              <button
+                key={sym.label}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleInsertText(sym.text, sym.offset)}
+                aria-label={sym.ariaLabel}
+                className="inline-flex min-h-[38px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-[#A8B3CF]/15 bg-[#080D1A] px-2 font-mono text-xs font-semibold text-[#F8FAFC] active:border-[#64F4C3] active:text-[#64F4C3]"
+              >
+                {sym.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div
+          ref={containerRef}
+          className="max-w-full overflow-hidden rounded-[14px] border border-[#A8B3CF]/20 bg-[#060A14]"
+        />
+      </div>
+    );
+  }
+);

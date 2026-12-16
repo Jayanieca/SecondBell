@@ -199,15 +199,15 @@ export function DashboardPage({ user }: DashboardPageProps) {
   return (
     <div className="space-y-8 pb-12">
       {/* A. PERSONALISED WORKSPACE HERO */}
-      <section className="sb-card sb-glow-border relative overflow-hidden bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-6 sm:p-8">
-        <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="flex flex-wrap items-center gap-5">
+      <section className="sb-card sb-glow-border relative overflow-hidden bg-gradient-to-br from-[#0E172C] via-[#0B1222] to-[#060A14] p-4 sm:p-8">
+        <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center min-w-0">
             <PlayerAvatar user={user} size="lg" showBadge />
-            <div>
+            <div className="min-w-0">
               <div className="font-mono text-xs uppercase tracking-[0.18em] text-[#64F4C3]">
                 {isNewUser ? 'Personalised Workspace' : `Rank ${rank.level} · ${rank.title}`}
               </div>
-              <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] sm:text-3xl lg:text-4xl">
+              <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] break-words sm:text-3xl lg:text-4xl">
                 {isNewUser ? 'Welcome to SECOND BELL' : `Welcome back, ${user.name}`}
               </h1>
               <p className="mt-1 mb-0 text-xs text-[#A8B3CF] sm:text-sm">
@@ -217,11 +217,12 @@ export function DashboardPage({ user }: DashboardPageProps) {
             </div>
           </div>
 
-          <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
-            <ContinueAdventureButton user={user} size="lg" />
+          <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center shrink-0">
+            <ContinueAdventureButton user={user} size="lg" className="w-full sm:w-auto" />
             <Button
               variant="secondary"
               size="lg"
+              className="w-full sm:w-auto"
               onClick={() => navigate('/character')}
             >
               {user.created ? 'Character Studio' : 'Create Explorer'}
@@ -249,7 +250,7 @@ export function DashboardPage({ user }: DashboardPageProps) {
 
         {/* XP Progress Bar towards next rank */}
         <div className="mt-6 border-t border-[#A8B3CF]/12 pt-4">
-          <div className="flex items-center justify-between font-mono text-xs text-[#A8B3CF]">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#A8B3CF]">
             <span>
               Current XP:{' '}
               <strong className="tabular-nums text-[#FBBF24]">
@@ -277,18 +278,18 @@ export function DashboardPage({ user }: DashboardPageProps) {
       {/* B. CONTINUE LEARNING + CAREER PROGRESS SPLIT */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Continue Learning Card */}
-        <section className="sb-card flex flex-col justify-between p-6">
+        <section className="sb-card flex flex-col justify-between p-4 sm:p-6 min-w-0">
           <div>
-            <div className="flex items-center justify-between font-mono text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <span className="text-[#64F4C3] uppercase font-semibold">Resume Active Level</span>
               <span className="text-[#A8B3CF]">{lastLevel.world}</span>
             </div>
 
-            <h2 className="mt-2 text-2xl font-bold text-[#F8FAFC]">
+            <h2 className="mt-2 text-xl sm:text-2xl font-bold text-[#F8FAFC] break-words">
               {lastLevel.id}: {lastLevel.title}
             </h2>
 
-            <div className="mt-3 flex items-center gap-3 text-xs text-[#A8B3CF] font-mono">
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#A8B3CF] font-mono">
               <span>{lastLevel.difficulty}</span>
               <span>·</span>
               <span className="text-[#FBBF24]">{lastLevel.xp} XP</span>
@@ -297,7 +298,7 @@ export function DashboardPage({ user }: DashboardPageProps) {
             </div>
 
             {/* Level requirements status strip */}
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs font-mono">
+            <div className="mt-4 grid grid-cols-1 min-[360px]:grid-cols-3 gap-2 text-center text-xs font-mono">
               <div className="sb-surface p-2">
                 <div className="text-[10px] text-[#A8B3CF]">Concept Check</div>
                 <div className={`mt-0.5 font-bold ${user.scores[lastLevel.id] >= 4 ? 'text-[#64F4C3]' : 'text-[#FBBF24]'}`}>
@@ -319,10 +320,10 @@ export function DashboardPage({ user }: DashboardPageProps) {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-2.5">
             <Button
               variant="primary"
-              className="flex-1"
+              className="flex-1 min-w-[140px]"
               onClick={() => navigate(`/quest/${lastLevel.id}`)}
             >
               <BookOpen className="h-4 w-4" />
@@ -346,9 +347,9 @@ export function DashboardPage({ user }: DashboardPageProps) {
         </section>
 
         {/* D. CAREER PROGRESS */}
-        <section className="sb-card flex flex-col justify-between p-6">
+        <section className="sb-card flex flex-col justify-between p-4 sm:p-6 min-w-0">
           <div>
-            <div className="flex items-center justify-between font-mono text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <span className="text-[#22D3EE] uppercase font-semibold">Career Route Alignment</span>
               <span className="text-[#A8B3CF]">{route.sequence.length} Levels</span>
             </div>
@@ -419,8 +420,8 @@ export function DashboardPage({ user }: DashboardPageProps) {
       {/* E. DAILY MISSIONS + F. LEARNING ACTIVITY HEATMAP */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Daily Missions */}
-        <section className="sb-card p-6 space-y-4">
-          <div className="flex items-center justify-between">
+        <section className="sb-card p-4 sm:p-6 space-y-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#FBBF24]">
               <Flame className="h-4 w-4" />
               <span>Daily Practice Missions</span>
@@ -436,7 +437,7 @@ export function DashboardPage({ user }: DashboardPageProps) {
                 key={m.id}
                 type="button"
                 onClick={() => toggleMission(m.id)}
-                className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                className={`flex w-full min-h-[52px] items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
                   m.done
                     ? 'border-[#64F4C3]/40 bg-[#17223B]/70 opacity-80'
                     : 'border-[#A8B3CF]/15 bg-[#10182B] hover:border-[#FBBF24]/40'
@@ -446,11 +447,11 @@ export function DashboardPage({ user }: DashboardPageProps) {
                   {m.done ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4 text-[#A8B3CF]" />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <span className={`text-xs font-bold ${m.done ? 'line-through text-[#A8B3CF]' : 'text-[#F8FAFC]'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className={`text-xs font-bold break-words ${m.done ? 'line-through text-[#A8B3CF]' : 'text-[#F8FAFC]'}`}>
                       {m.title}
                     </span>
-                    <span className="font-mono text-[10px] text-[#FBBF24]">{m.reward}</span>
+                    <span className="font-mono text-[10px] text-[#FBBF24] shrink-0">{m.reward}</span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-[#A8B3CF] m-0">{m.desc}</p>
                 </div>
@@ -460,8 +461,8 @@ export function DashboardPage({ user }: DashboardPageProps) {
         </section>
 
         {/* F. Activity Heatmap */}
-        <section className="sb-card p-6 space-y-4">
-          <div className="flex items-center justify-between">
+        <section className="sb-card p-4 sm:p-6 space-y-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#64F4C3]">
               <Calendar className="h-4 w-4" />
               <span>28-Day Learning Activity Heatmap</span>
@@ -469,12 +470,12 @@ export function DashboardPage({ user }: DashboardPageProps) {
             <span className="font-mono text-xs text-[#A8B3CF]">Actual timestamps</span>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 pt-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 pt-2">
             {heatmapDays.map((d, i) => (
               <div
                 key={i}
                 title={`${d.label}: ${d.active ? 'Activity recorded' : 'Rest day'}`}
-                className={`flex flex-col items-center justify-center rounded-lg p-2 font-mono text-xs transition-colors ${
+                className={`flex flex-col items-center justify-center rounded-lg p-1 sm:p-2 font-mono text-xs transition-colors ${
                   d.active
                     ? 'border border-[#64F4C3]/40 bg-[#64F4C3]/20 text-[#64F4C3] font-bold'
                     : 'border border-[#A8B3CF]/10 bg-[#080D1A] text-[#A8B3CF]/50'
@@ -499,8 +500,8 @@ export function DashboardPage({ user }: DashboardPageProps) {
       </div>
 
       {/* G. SKILL ANALYTICS */}
-      <section className="sb-card p-6 space-y-5">
-        <div className="flex items-center justify-between">
+      <section className="sb-card p-4 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="font-mono text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
               Performance Analytics

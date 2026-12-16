@@ -63,16 +63,16 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
   return (
     <div className="space-y-6 pb-12">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#A8B3CF]/12 pb-5">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
           <PlayerAvatar user={user} size="lg" />
-          <div>
+          <div className="min-w-0">
             <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#FBBF24]">
               Trophy Room & Digital Badges
             </span>
-            <h1 className="mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+            <h1 className="mt-1 text-2xl font-bold text-[#F8FAFC] break-words sm:text-4xl">
               {user.name}’s Milestones
             </h1>
-            <p className="mt-1 mb-0 text-sm text-[#A8B3CF]">
+            <p className="mt-1 mb-0 text-xs sm:text-sm text-[#A8B3CF]">
               Earned from real curriculum challenges, verified quests, and project milestones.
             </p>
           </div>
@@ -95,7 +95,7 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
         </div>
       </header>
 
-      <div className="sb-card p-5">
+      <div className="sb-card p-4 sm:p-5">
         <ProgressIndicator
           value={unlockedCount}
           max={ACHIEVEMENTS.length}
@@ -106,13 +106,15 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
 
       {/* Filter Tabs: Categories & Rarities */}
       <div className="space-y-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Achievement category filters">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5" role="tablist" aria-label="Achievement category filters">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
+              role="tab"
+              aria-selected={selectedCategory === cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`min-h-[42px] sm:min-h-[34px] shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 selectedCategory === cat
                   ? 'bg-[#64F4C3] text-[#080D1A] font-semibold'
                   : 'bg-[#10182B] text-[#A8B3CF] hover:bg-[#17223B] hover:text-[#F8FAFC]'
@@ -124,14 +126,14 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="Achievement rarity filters">
-            <span className="font-mono text-xs text-[#A8B3CF] mr-1">Rarity:</span>
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1" aria-label="Achievement rarity filters">
+            <span className="font-mono text-xs text-[#A8B3CF] mr-1 shrink-0">Rarity:</span>
             {RARITIES.map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setSelectedRarity(r)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-mono transition-colors ${
+                className={`min-h-[40px] sm:min-h-[30px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-mono transition-colors ${
                   selectedRarity === r
                     ? 'border border-[#FBBF24] bg-[#FBBF24]/15 text-[#FBBF24]'
                     : 'text-[#A8B3CF] hover:text-[#F8FAFC]'
@@ -142,12 +144,12 @@ export function AchievementsPage({ user, onToggleFavourite }: AchievementsPagePr
             ))}
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-mono text-[#A8B3CF] cursor-pointer">
+          <label className="flex min-h-[44px] items-center gap-2.5 px-1 text-xs font-mono text-[#A8B3CF] cursor-pointer">
             <input
               type="checkbox"
               checked={showUnlockedOnly}
               onChange={(e) => setShowUnlockedOnly(e.target.checked)}
-              className="rounded"
+              className="h-4 w-4 rounded accent-[#64F4C3]"
             />
             <span>Show Unlocked Only</span>
           </label>
